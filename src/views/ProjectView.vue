@@ -27,6 +27,7 @@ const resources = computed(() => resourceStore.getResourcesByProject(props.proje
 
 const activeTab = ref<'resources' | 'ssh' | 'providers'>('resources')
 const showProvisioner = ref(false)
+const selectedProviderId = ref<string>()
 
 onMounted(async () => {
   if (providerStore.providers.length === 0) {
@@ -38,12 +39,14 @@ const goBack = () => {
   router.push(`/org/${props.orgId}`)
 }
 
-const openProvisioner = () => {
+const openProvisioner = (providerId?: string) => {
+  selectedProviderId.value = providerId
   showProvisioner.value = true
 }
 
 const closeProvisioner = () => {
   showProvisioner.value = false
+  selectedProviderId.value = undefined
 }
 </script>
 
@@ -163,6 +166,7 @@ const closeProvisioner = () => {
             v-for="provider in providerStore.providers"
             :key="provider.id"
             :provider="provider"
+            @provision="openProvisioner"
           />
         </div>
       </div>
@@ -171,6 +175,7 @@ const closeProvisioner = () => {
       <ResourceProvisioner
         v-if="showProvisioner"
         :project-id="projectId"
+        :preselected-provider-id="selectedProviderId"
         @close="closeProvisioner"
       />
     </div>

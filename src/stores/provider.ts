@@ -19,8 +19,8 @@ export const useProviderStore = defineStore('provider', () => {
         const headers: HeadersInit = {
           'Content-Type': 'application/json'
         }
-        if (config.apiKey) {
-          headers['Authorization'] = `Bearer ${config.apiKey}`
+        if (config.apiKey && config.apiKey.trim() !== '') {
+          headers['X-API-Key'] = config.apiKey
         }
 
         const response = await fetch(`${config.url}/providers/info`, {
@@ -32,18 +32,32 @@ export const useProviderStore = defineStore('provider', () => {
         }
 
         const data = await response.json()
-        return {
-          ...data,
-          id: config.url, // Use URL as unique ID
-          _config: config // Store config for later use
+
+        // API returns {providers: [...]} - extract and transform each provider
+        if (data.providers && Array.isArray(data.providers)) {
+          return data.providers.map((p: any) => ({
+            id: `${config.url}/${p.providerId}`,
+            name: p.providerName || p.name,
+            version: p.version,
+            description: p.description,
+            capabilities: p.resourceType ? [p.resourceType.typeId] : [],
+            customEndpoints: p.customEndpoints || [],
+            resourceType: p.resourceType,
+            _config: config,
+            _providerId: p.providerId,
+            _endpoint: p.endpoint
+          }))
         }
+
+        return []
       })
 
       const results = await Promise.allSettled(promises)
 
       results.forEach((result) => {
         if (result.status === 'fulfilled') {
-          providers.value.push(result.value)
+          // Flatten the array of provider arrays
+          providers.value.push(...result.value)
         } else {
           console.error('Provider discovery failed:', result.reason)
         }
@@ -66,7 +80,14 @@ export const useProviderStore = defineStore('provider', () => {
 
   // Get provider config
   const getProviderConfig = (providerId: string) => {
-    return providerConfigs.find(config => config.url === providerId)
+    // Provider ID is now in format: "http://localhost:3001/example-provider"
+    // Extract the base URL
+    const provider = providers.value.find(p => p.id === providerId)
+    if (provider && (provider as any)._config) {
+      return (provider as any)._config
+    }
+    // Fallback: try to match by URL prefix
+    return providerConfigs.find(config => providerId.startsWith(config.url))
   }
 
   return {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useOrganizationStore } from '@/stores/organization'
 
@@ -8,6 +8,15 @@ const organizationStore = useOrganizationStore()
 
 const newOrgName = ref('')
 const showCreateForm = ref(false)
+const orgNameInput = ref<HTMLInputElement>()
+
+const toggleCreateForm = async () => {
+  showCreateForm.value = !showCreateForm.value
+  if (showCreateForm.value) {
+    await nextTick()
+    orgNameInput.value?.focus()
+  }
+}
 
 const createOrganization = () => {
   if (newOrgName.value.trim()) {
@@ -35,7 +44,7 @@ const deleteOrg = (orgId: string, event: Event) => {
     <div class="flex justify-between items-center mb-8">
       <h1 class="text-3xl font-bold">Organizations</h1>
       <button
-        @click="showCreateForm = !showCreateForm"
+        @click="toggleCreateForm"
         class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
       >
         Create Organization
@@ -50,6 +59,7 @@ const deleteOrg = (orgId: string, event: Event) => {
             Organization Name
           </label>
           <input
+            ref="orgNameInput"
             v-model="newOrgName"
             type="text"
             required

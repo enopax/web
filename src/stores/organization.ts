@@ -1,23 +1,41 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { Organization } from '@/types'
+import { useUserStore } from './user'
 
-const STORAGE_KEY = 'platform-organizations'
+const STORAGE_KEY_PREFIX = 'platform-organizations'
 
 export const useOrganizationStore = defineStore('organization', () => {
   const organizations = ref<Organization[]>([])
 
+  // Get user-specific storage key
+  const getStorageKey = () => {
+    const userStore = useUserStore()
+    return `${STORAGE_KEY_PREFIX}-${userStore.username}`
+  }
+
   // Load from localStorage on initialization
   const loadFromStorage = () => {
-    const stored = localStorage.getItem(STORAGE_KEY)
+    const userStore = useUserStore()
+    if (!userStore.username) {
+      organizations.value = []
+      return
+    }
+
+    const stored = localStorage.getItem(getStorageKey())
     if (stored) {
       organizations.value = JSON.parse(stored)
+    } else {
+      organizations.value = []
     }
   }
 
   // Save to localStorage
   const saveToStorage = () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(organizations.value))
+    const userStore = useUserStore()
+    if (!userStore.username) return
+
+    localStorage.setItem(getStorageKey(), JSON.stringify(organizations.value))
   }
 
   // Create organization
@@ -60,6 +78,7 @@ export const useOrganizationStore = defineStore('organization', () => {
     createOrganization,
     getOrganizationById,
     deleteOrganization,
-    updateOrganization
+    updateOrganization,
+    loadFromStorage
   }
 })

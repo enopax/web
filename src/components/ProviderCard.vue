@@ -1,28 +1,16 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import type { Provider } from '@/types'
-import { useResourceStore } from '@/stores/resource'
 
 const props = defineProps<{
   provider: Provider
 }>()
 
-const resourceStore = useResourceStore()
-const loading = ref(false)
-const error = ref<string | null>(null)
+const emit = defineEmits<{
+  provision: [providerId: string]
+}>()
 
-const callEndpoint = async (endpoint: string) => {
-  loading.value = true
-  error.value = null
-
-  try {
-    const url = await resourceStore.callCustomEndpoint(props.provider.id, endpoint)
-    window.open(url, '_blank')
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to call endpoint'
-  } finally {
-    loading.value = false
-  }
+const provisionResource = () => {
+  emit('provision', props.provider.id)
 }
 </script>
 
@@ -45,21 +33,12 @@ const callEndpoint = async (endpoint: string) => {
       </div>
     </div>
 
-    <div v-if="provider.customEndpoints && provider.customEndpoints.length > 0" class="space-y-2">
-      <h4 class="text-sm font-medium text-gray-700 mb-2">Custom Endpoints:</h4>
-      <button
-        v-for="endpoint in provider.customEndpoints"
-        :key="endpoint.path"
-        @click="callEndpoint(endpoint.path)"
-        :disabled="loading"
-        class="w-full px-3 py-2 bg-purple-600 text-white text-sm rounded hover:bg-purple-700 transition disabled:bg-gray-400 disabled:cursor-not-allowed"
-      >
-        {{ endpoint.description || endpoint.path }}
-      </button>
-    </div>
-
-    <div v-if="error" class="mt-4 p-3 bg-red-100 text-red-700 text-sm rounded">
-      {{ error }}
-    </div>
+    <!-- Provision Resource Button -->
+    <button
+      @click="provisionResource"
+      class="w-full px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
+    >
+      Provision Resource
+    </button>
   </div>
 </template>

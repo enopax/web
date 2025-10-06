@@ -1,23 +1,41 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { Project } from '@/types'
+import { useUserStore } from './user'
 
-const STORAGE_KEY = 'platform-projects'
+const STORAGE_KEY_PREFIX = 'platform-projects'
 
 export const useProjectStore = defineStore('project', () => {
   const projects = ref<Project[]>([])
 
+  // Get user-specific storage key
+  const getStorageKey = () => {
+    const userStore = useUserStore()
+    return `${STORAGE_KEY_PREFIX}-${userStore.username}`
+  }
+
   // Load from localStorage
   const loadFromStorage = () => {
-    const stored = localStorage.getItem(STORAGE_KEY)
+    const userStore = useUserStore()
+    if (!userStore.username) {
+      projects.value = []
+      return
+    }
+
+    const stored = localStorage.getItem(getStorageKey())
     if (stored) {
       projects.value = JSON.parse(stored)
+    } else {
+      projects.value = []
     }
   }
 
   // Save to localStorage
   const saveToStorage = () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(projects.value))
+    const userStore = useUserStore()
+    if (!userStore.username) return
+
+    localStorage.setItem(getStorageKey(), JSON.stringify(projects.value))
   }
 
   // Create project
@@ -88,6 +106,7 @@ export const useProjectStore = defineStore('project', () => {
     addSshKey,
     removeSshKey,
     deleteProject,
-    updateProject
+    updateProject,
+    loadFromStorage
   }
 })

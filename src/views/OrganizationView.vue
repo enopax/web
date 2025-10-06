@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useOrganizationStore } from '@/stores/organization'
 import { useProjectStore } from '@/stores/project'
@@ -17,6 +17,15 @@ const projects = computed(() => projectStore.getProjectsByOrganization(props.org
 
 const newProjectName = ref('')
 const showCreateForm = ref(false)
+const projectNameInput = ref<HTMLInputElement>()
+
+const toggleCreateForm = async () => {
+  showCreateForm.value = !showCreateForm.value
+  if (showCreateForm.value) {
+    await nextTick()
+    projectNameInput.value?.focus()
+  }
+}
 
 const createProject = () => {
   if (newProjectName.value.trim()) {
@@ -62,7 +71,7 @@ const goBack = () => {
         </button>
         <h1 class="text-3xl font-bold flex-1">{{ organization.name }}</h1>
         <button
-          @click="showCreateForm = !showCreateForm"
+          @click="toggleCreateForm"
           class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
         >
           Create Project
@@ -77,6 +86,7 @@ const goBack = () => {
               Project Name
             </label>
             <input
+              ref="projectNameInput"
               v-model="newProjectName"
               type="text"
               required

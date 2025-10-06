@@ -20,12 +20,16 @@ const loading = ref(false)
 const error = ref<string | null>(null)
 const showDetails = ref(false)
 
-const callEndpoint = async (endpoint: string) => {
+const callEndpoint = async (endpointName: string) => {
   loading.value = true
   error.value = null
 
   try {
-    const url = await resourceStore.callCustomEndpoint(props.resource.providerId, endpoint)
+    const url = await resourceStore.callCustomEndpoint(
+      props.resource.providerId,
+      props.resource.id,
+      endpointName
+    )
     window.open(url, '_blank')
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Failed to call endpoint'
@@ -88,12 +92,12 @@ const getStatusColor = (status: string) => {
         <p class="text-sm font-medium text-gray-700">Actions:</p>
         <button
           v-for="endpoint in provider?.customEndpoints"
-          :key="endpoint.path"
-          @click="callEndpoint(endpoint.path)"
+          :key="endpoint.name"
+          @click="callEndpoint(endpoint.name)"
           :disabled="loading"
           class="w-full px-3 py-2 bg-purple-600 text-white text-sm rounded hover:bg-purple-700 transition disabled:bg-gray-400 disabled:cursor-not-allowed"
         >
-          {{ endpoint.description || endpoint.path }}
+          {{ endpoint.title || endpoint.description || endpoint.name }}
         </button>
       </div>
 

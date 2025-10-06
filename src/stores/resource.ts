@@ -2,25 +2,44 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { Resource, ProvisionRequest } from '@/types'
 import { useProviderStore } from './provider'
+import { useUserStore } from './user'
+import { useProjectStore } from './project'
 
-const STORAGE_KEY = 'platform-resources'
+const STORAGE_KEY_PREFIX = 'platform-resources'
 
 export const useResourceStore = defineStore('resource', () => {
   const resources = ref<Resource[]>([])
   const loading = ref(false)
   const error = ref<string | null>(null)
 
+  // Get user-specific storage key
+  const getStorageKey = () => {
+    const userStore = useUserStore()
+    return `${STORAGE_KEY_PREFIX}-${userStore.username}`
+  }
+
   // Load from localStorage
   const loadFromStorage = () => {
-    const stored = localStorage.getItem(STORAGE_KEY)
+    const userStore = useUserStore()
+    if (!userStore.username) {
+      resources.value = []
+      return
+    }
+
+    const stored = localStorage.getItem(getStorageKey())
     if (stored) {
       resources.value = JSON.parse(stored)
+    } else {
+      resources.value = []
     }
   }
 
   // Save to localStorage
   const saveToStorage = () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(resources.value))
+    const userStore = useUserStore()
+    if (!userStore.username) return
+
+    localStorage.setItem(getStorageKey(), JSON.stringify(resources.value))
   }
 
   // Provision a new resource
@@ -30,26 +49,40 @@ export const useResourceStore = defineStore('resource', () => {
 
     try {
       const providerStore = useProviderStore()
+      const userStore = useUserStore()
+      const projectStore = useProjectStore()
       const config = providerStore.getProviderConfig(request.providerId)
 
       if (!config) {
         throw new Error('Provider configuration not found')
       }
 
+      // Get project to find organization ID
+      const project = projectStore.getProjectById(request.projectId)
+
       const headers: HeadersInit = {
         'Content-Type': 'application/json'
       }
-      if (config.apiKey) {
-        headers['Authorization'] = `Bearer ${config.apiKey}`
+      if (config.apiKey && config.apiKey.trim() !== '') {
+        headers['X-API-Key'] = config.apiKey
       }
 
-      const response = await fetch(`${config.url}/resources`, {
+      // Get the provider to access endpoint info
+      const provider = providerStore.getProviderById(request.providerId)
+      const baseEndpoint = (provider as any)?._endpoint || '/resources'
+      const endpoint = `/v1${baseEndpoint}`
+
+      const response = await fetch(`${config.url}${endpoint}`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          type: request.type,
-          name: request.name,
-          configuration: request.configuration
+          resourceId: request.name,
+          configuration: request.configuration,
+          metadata: {
+            userId: userStore.username || 'anonymous',
+            projectId: request.projectId,
+            organizationId: project?.organizationId
+          }
         })
       })
 
@@ -101,8 +134,9 @@ export const useResourceStore = defineStore('resource', () => {
     try {
       const providerStore = useProviderStore()
       const config = providerStore.getProviderConfig(resource.providerId)
+      const provider = providerStore.getProviderById(resource.providerId)
 
-      if (config) {
+      if (config && provider) {
         const headers: HeadersInit = {
           'Content-Type': 'application/json'
         }
@@ -110,7 +144,10 @@ export const useResourceStore = defineStore('resource', () => {
           headers['Authorization'] = `Bearer ${config.apiKey}`
         }
 
-        await fetch(`${config.url}/resources/${resource.id}`, {
+        const baseEndpoint = (provider as any)?._endpoint || '/resources'
+        const endpoint = `/v1${baseEndpoint}`
+
+        await fetch(`${config.url}${endpoint}/${resource.id}`, {
           method: 'DELETE',
           headers
         })
@@ -125,13 +162,30 @@ export const useResourceStore = defineStore('resource', () => {
   }
 
   // Call custom endpoint with token
-  const callCustomEndpoint = async (providerId: string, endpoint: string): Promise<string> => {
+  const callCustomEndpoint = async (
+    providerId: string,
+    resourceId: string,
+    endpointName: string
+  ): Promise<string> => {
     const providerStore = useProviderStore()
     const config = providerStore.getProviderConfig(providerId)
+    const provider = providerStore.getProviderById(providerId)
 
     if (!config) {
       throw new Error('Provider configuration not found')
     }
+
+    if (!provider) {
+      throw new Error('Provider not found')
+    }
+
+    // Get the endpoint path from provider configuration
+    const baseEndpoint = (provider as any)._endpoint || '/resources'
+    const endpoint = `/v1${baseEndpoint}`
+
+    // Find the resource's orchestrator ID
+    const resource = resources.value.find(r => r.id === resourceId)
+    const orchestratorResourceId = resource?.id || resourceId
 
     const headers: HeadersInit = {
       'Content-Type': 'application/json'
@@ -140,14 +194,16 @@ export const useResourceStore = defineStore('resource', () => {
       headers['Authorization'] = `Bearer ${config.apiKey}`
     }
 
-    const response = await fetch(`${config.url}/token`, {
+    // Call: POST /v1/{endpoint}/:id/{custom}/token
+    const tokenUrl = `${config.url}${endpoint}/${orchestratorResourceId}/${endpointName}/token`
+
+    const response = await fetch(tokenUrl, {
       method: 'POST',
-      headers,
-      body: JSON.stringify({ endpoint })
+      headers
     })
 
     if (!response.ok) {
-      throw new Error('Failed to get token')
+      throw new Error(`Failed to get token: ${response.statusText}`)
     }
 
     const data = await response.json()
@@ -165,6 +221,7 @@ export const useResourceStore = defineStore('resource', () => {
     getResourcesByProject,
     getResourceById,
     deleteResource,
-    callCustomEndpoint
+    callCustomEndpoint,
+    loadFromStorage
   }
 })
