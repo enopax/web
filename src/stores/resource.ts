@@ -4,6 +4,7 @@ import type { Resource, ProvisionRequest } from '@/types'
 import { useProviderStore } from './provider'
 import { useUserStore } from './user'
 import { useProjectStore } from './project'
+import { useOrganizationStore } from './organization'
 
 const STORAGE_KEY_PREFIX = 'platform-resources'
 
@@ -57,8 +58,10 @@ export const useResourceStore = defineStore('resource', () => {
         throw new Error('Provider configuration not found')
       }
 
-      // Get project to find organization ID
+      // Get project and organization to populate metadata
       const project = projectStore.getProjectById(request.projectId)
+      const organizationStore = useOrganizationStore()
+      const organization = project ? organizationStore.getOrganizationById(project.organizationId) : null
 
       const headers: HeadersInit = {
         'Content-Type': 'application/json'
@@ -72,16 +75,24 @@ export const useResourceStore = defineStore('resource', () => {
       const baseEndpoint = (provider as any)?._endpoint || '/resources'
       const endpoint = `/v1${baseEndpoint}`
 
+      // Merge resource name into configuration for providers that need it
+      const configurationWithDefaults = {
+        repositoryName: request.name,
+        ...request.configuration
+      }
+
       const response = await fetch(`${config.url}${endpoint}`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
           resourceId: request.name,
-          configuration: request.configuration,
+          configuration: configurationWithDefaults,
           metadata: {
             userId: userStore.username || 'anonymous',
             projectId: request.projectId,
-            organizationId: project?.organizationId
+            projectName: project?.name,
+            organizationId: project?.organizationId,
+            organisationName: organization?.name
           }
         })
       })
