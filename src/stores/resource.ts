@@ -85,7 +85,7 @@ export const useResourceStore = defineStore('resource', () => {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          resourceId: request.name,
+          name: request.name,
           configuration: configurationWithDefaults,
           metadata: {
             userId: userStore.username || 'anonymous',
@@ -105,8 +105,7 @@ export const useResourceStore = defineStore('resource', () => {
       const data = await response.json()
 
       const resource: Resource = {
-        id: data.id || crypto.randomUUID(),
-        orchestratorResourceId: data.orchestratorResourceId,
+        id: data.id,
         projectId: request.projectId,
         providerId: request.providerId,
         type: request.type,
@@ -195,10 +194,6 @@ export const useResourceStore = defineStore('resource', () => {
     const baseEndpoint = (provider as any)._endpoint || '/resources'
     const endpoint = `/v1${baseEndpoint}`
 
-    // Find the resource's orchestrator ID
-    const resource = resources.value.find(r => r.id === resourceId)
-    const orchestratorResourceId = resource?.orchestratorResourceId || resourceId
-
     const headers: HeadersInit = {
       'Content-Type': 'application/json'
     }
@@ -207,7 +202,7 @@ export const useResourceStore = defineStore('resource', () => {
     }
 
     // Call: POST /v1/{endpoint}/:id/{custom}/token
-    const tokenUrl = `${config.url}${endpoint}/${orchestratorResourceId}/${endpointName}/token`
+    const tokenUrl = `${config.url}${endpoint}/${resourceId}/${endpointName}/token`
 
     const response = await fetch(tokenUrl, {
       method: 'POST',
