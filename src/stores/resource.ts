@@ -1,0 +1,170 @@
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import type { Resource, ProvisionRequest } from '@/types'
+import { useProviderStore } from './provider'
+
+const STORAGE_KEY = 'platform-resources'
+
+export const useResourceStore = defineStore('resource', () => {
+  const resources = ref<Resource[]>([])
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+
+  // Load from localStorage
+  const loadFromStorage = () => {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (stored) {
+      resources.value = JSON.parse(stored)
+    }
+  }
+
+  // Save to localStorage
+  const saveToStorage = () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(resources.value))
+  }
+
+  // Provision a new resource
+  const provisionResource = async (request: ProvisionRequest): Promise<Resource> => {
+    loading.value = true
+    error.value = null
+
+    try {
+      const providerStore = useProviderStore()
+      const config = providerStore.getProviderConfig(request.providerId)
+
+      if (!config) {
+        throw new Error('Provider configuration not found')
+      }
+
+      const headers: HeadersInit = {
+        'Content-Type': 'application/json'
+      }
+      if (config.apiKey) {
+        headers['Authorization'] = `Bearer ${config.apiKey}`
+      }
+
+      const response = await fetch(`${config.url}/resources`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          type: request.type,
+          name: request.name,
+          configuration: request.configuration
+        })
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ message: response.statusText }))
+        throw new Error(errorData.message || 'Failed to provision resource')
+      }
+
+      const data = await response.json()
+
+      const resource: Resource = {
+        id: data.id || crypto.randomUUID(),
+        projectId: request.projectId,
+        providerId: request.providerId,
+        type: request.type,
+        name: request.name,
+        status: data.status || 'provisioning',
+        configuration: request.configuration,
+        created: new Date().toISOString()
+      }
+
+      resources.value.push(resource)
+      saveToStorage()
+
+      return resource
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Unknown error occurred'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // Get resources by project
+  const getResourcesByProject = (projectId: string): Resource[] => {
+    return resources.value.filter(r => r.projectId === projectId)
+  }
+
+  // Get resource by ID
+  const getResourceById = (id: string): Resource | undefined => {
+    return resources.value.find(r => r.id === id)
+  }
+
+  // Delete resource
+  const deleteResource = async (id: string) => {
+    const resource = resources.value.find(r => r.id === id)
+    if (!resource) return
+
+    try {
+      const providerStore = useProviderStore()
+      const config = providerStore.getProviderConfig(resource.providerId)
+
+      if (config) {
+        const headers: HeadersInit = {
+          'Content-Type': 'application/json'
+        }
+        if (config.apiKey) {
+          headers['Authorization'] = `Bearer ${config.apiKey}`
+        }
+
+        await fetch(`${config.url}/resources/${resource.id}`, {
+          method: 'DELETE',
+          headers
+        })
+      }
+    } catch (err) {
+      console.error('Failed to delete resource from provider:', err)
+    }
+
+    // Remove from local storage regardless of API success
+    resources.value = resources.value.filter(r => r.id !== id)
+    saveToStorage()
+  }
+
+  // Call custom endpoint with token
+  const callCustomEndpoint = async (providerId: string, endpoint: string): Promise<string> => {
+    const providerStore = useProviderStore()
+    const config = providerStore.getProviderConfig(providerId)
+
+    if (!config) {
+      throw new Error('Provider configuration not found')
+    }
+
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json'
+    }
+    if (config.apiKey) {
+      headers['Authorization'] = `Bearer ${config.apiKey}`
+    }
+
+    const response = await fetch(`${config.url}/token`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ endpoint })
+    })
+
+    if (!response.ok) {
+      throw new Error('Failed to get token')
+    }
+
+    const data = await response.json()
+    return data.url || data.token
+  }
+
+  // Initialize
+  loadFromStorage()
+
+  return {
+    resources,
+    loading,
+    error,
+    provisionResource,
+    getResourcesByProject,
+    getResourceById,
+    deleteResource,
+    callCustomEndpoint
+  }
+})

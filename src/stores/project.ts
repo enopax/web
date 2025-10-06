@@ -1,0 +1,93 @@
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import type { Project } from '@/types'
+
+const STORAGE_KEY = 'platform-projects'
+
+export const useProjectStore = defineStore('project', () => {
+  const projects = ref<Project[]>([])
+
+  // Load from localStorage
+  const loadFromStorage = () => {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (stored) {
+      projects.value = JSON.parse(stored)
+    }
+  }
+
+  // Save to localStorage
+  const saveToStorage = () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(projects.value))
+  }
+
+  // Create project
+  const createProject = (name: string, organizationId: string): Project => {
+    const project: Project = {
+      id: crypto.randomUUID(),
+      name,
+      organizationId,
+      sshKeys: [],
+      created: new Date().toISOString()
+    }
+    projects.value.push(project)
+    saveToStorage()
+    return project
+  }
+
+  // Get projects by organization
+  const getProjectsByOrganization = (organizationId: string): Project[] => {
+    return projects.value.filter(p => p.organizationId === organizationId)
+  }
+
+  // Get project by ID
+  const getProjectById = (id: string): Project | undefined => {
+    return projects.value.find(p => p.id === id)
+  }
+
+  // Add SSH key to project
+  const addSshKey = (projectId: string, sshKey: string) => {
+    const project = projects.value.find(p => p.id === projectId)
+    if (project && !project.sshKeys.includes(sshKey)) {
+      project.sshKeys.push(sshKey)
+      saveToStorage()
+    }
+  }
+
+  // Remove SSH key from project
+  const removeSshKey = (projectId: string, sshKey: string) => {
+    const project = projects.value.find(p => p.id === projectId)
+    if (project) {
+      project.sshKeys = project.sshKeys.filter(key => key !== sshKey)
+      saveToStorage()
+    }
+  }
+
+  // Delete project
+  const deleteProject = (id: string) => {
+    projects.value = projects.value.filter(p => p.id !== id)
+    saveToStorage()
+  }
+
+  // Update project
+  const updateProject = (id: string, name: string) => {
+    const project = projects.value.find(p => p.id === id)
+    if (project) {
+      project.name = name
+      saveToStorage()
+    }
+  }
+
+  // Initialize
+  loadFromStorage()
+
+  return {
+    projects,
+    createProject,
+    getProjectsByOrganization,
+    getProjectById,
+    addSshKey,
+    removeSshKey,
+    deleteProject,
+    updateProject
+  }
+})
