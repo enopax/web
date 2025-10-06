@@ -95,6 +95,7 @@ export const useResourceStore = defineStore('resource', () => {
 
       const resource: Resource = {
         id: data.id || crypto.randomUUID(),
+        orchestratorResourceId: data.orchestratorResourceId,
         projectId: request.projectId,
         providerId: request.providerId,
         type: request.type,
@@ -185,7 +186,7 @@ export const useResourceStore = defineStore('resource', () => {
 
     // Find the resource's orchestrator ID
     const resource = resources.value.find(r => r.id === resourceId)
-    const orchestratorResourceId = resource?.id || resourceId
+    const orchestratorResourceId = resource?.orchestratorResourceId || resourceId
 
     const headers: HeadersInit = {
       'Content-Type': 'application/json'

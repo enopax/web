@@ -15,6 +15,7 @@ export interface Project {
 
 export interface Resource {
   id: string
+  orchestratorResourceId?: string
   projectId: string
   providerId: string
   type: string

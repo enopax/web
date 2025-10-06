@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useProviderStore } from '@/stores/provider'
 import { useResourceStore } from '@/stores/resource'
 import { useProjectStore } from '@/stores/project'
@@ -67,12 +67,9 @@ const provision = async () => {
     }
 
     await resourceStore.provisionResource(request)
-    success.value = true
 
-    // Reset form
-    setTimeout(() => {
-      emit('close')
-    }, 1500)
+    // Close immediately and show the new resource
+    emit('close')
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Failed to provision resource'
   } finally {
@@ -83,6 +80,20 @@ const provision = async () => {
 const cancel = () => {
   emit('close')
 }
+
+const handleKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape') {
+    cancel()
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown)
+})
 </script>
 
 <template>

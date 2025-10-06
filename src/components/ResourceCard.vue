@@ -18,7 +18,6 @@ const hasCustomEndpoints = computed(() =>
 
 const loading = ref(false)
 const error = ref<string | null>(null)
-const showDetails = ref(false)
 
 const callEndpoint = async (endpointName: string) => {
   loading.value = true
@@ -76,18 +75,6 @@ const getStatusColor = (status: string) => {
     </p>
 
     <div class="space-y-2">
-      <button
-        @click="showDetails = !showDetails"
-        class="w-full px-3 py-2 bg-gray-100 text-gray-700 text-sm rounded hover:bg-gray-200 transition"
-      >
-        {{ showDetails ? 'Hide Details' : 'Show Details' }}
-      </button>
-
-      <div v-if="showDetails" class="p-3 bg-gray-50 rounded text-xs">
-        <p class="font-medium mb-2">Configuration:</p>
-        <pre class="whitespace-pre-wrap overflow-auto">{{ JSON.stringify(resource.configuration, null, 2) }}</pre>
-      </div>
-
       <div v-if="hasCustomEndpoints" class="space-y-2">
         <p class="text-sm font-medium text-gray-700">Actions:</p>
         <button

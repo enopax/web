@@ -40,8 +40,13 @@ const goBack = () => {
 }
 
 const openProvisioner = (providerId?: string) => {
-  selectedProviderId.value = providerId
-  showProvisioner.value = true
+  if (providerId && typeof providerId === 'string') {
+    selectedProviderId.value = providerId
+    showProvisioner.value = true
+  } else {
+    // No provider selected - switch to providers tab to choose one
+    activeTab.value = 'providers'
+  }
 }
 
 const closeProvisioner = () => {
