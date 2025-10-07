@@ -11,8 +11,8 @@ import SSHKeyManager from '@/components/SSHKeyManager.vue'
 import ResourceProvisioner from '@/components/ResourceProvisioner.vue'
 
 const props = defineProps<{
-  orgId: string
-  projectId: string
+  orgSlug: string
+  projectSlug: string
 }>()
 
 const router = useRouter()
@@ -21,9 +21,42 @@ const organizationStore = useOrganizationStore()
 const providerStore = useProviderStore()
 const resourceStore = useResourceStore()
 
-const organization = computed(() => organizationStore.getOrganizationById(props.orgId))
-const project = computed(() => projectStore.getProjectById(props.projectId))
-const resources = computed(() => resourceStore.getResourcesByProject(props.projectId))
+const organization = computed(() => organizationStore.getOrganizationBySlug(props.orgSlug))
+const project = computed(() => {
+  const org = organization.value
+  return org ? projectStore.getProjectBySlug(org.id, props.projectSlug) : undefined
+})
+const resources = computed(() => {
+  const proj = project.value
+  return proj ? resourceStore.getResourcesByProject(proj.id) : []
+})
+
+const sortField = ref<'name' | 'status' | 'type'>('name')
+const sortDirection = ref<'asc' | 'desc'>('asc')
+
+const sortedResources = computed(() => {
+  const sorted = [...resources.value].sort((a, b) => {
+    let aVal = a[sortField.value]
+    let bVal = b[sortField.value]
+
+    if (typeof aVal === 'string') aVal = aVal.toLowerCase()
+    if (typeof bVal === 'string') bVal = bVal.toLowerCase()
+
+    if (aVal < bVal) return sortDirection.value === 'asc' ? -1 : 1
+    if (aVal > bVal) return sortDirection.value === 'asc' ? 1 : -1
+    return 0
+  })
+  return sorted
+})
+
+const sortBy = (field: 'name' | 'status' | 'type') => {
+  if (sortField.value === field) {
+    sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortField.value = field
+    sortDirection.value = 'asc'
+  }
+}
 
 const activeTab = ref<'resources' | 'ssh' | 'providers'>('resources')
 const showProvisioner = ref(false)
@@ -36,7 +69,7 @@ onMounted(async () => {
 })
 
 const goBack = () => {
-  router.push(`/org/${props.orgId}`)
+  router.push(`/${props.orgSlug}`)
 }
 
 const openProvisioner = (providerId?: string) => {
@@ -52,6 +85,16 @@ const openProvisioner = (providerId?: string) => {
 const closeProvisioner = () => {
   showProvisioner.value = false
   selectedProviderId.value = undefined
+}
+
+const refreshResources = async () => {
+  if (project.value) {
+    try {
+      await resourceStore.refreshResourcesFromProvider(project.value.id)
+    } catch (err) {
+      console.error('Failed to refresh resources:', err)
+    }
+  }
 }
 </script>
 
@@ -76,13 +119,24 @@ const closeProvisioner = () => {
           <h1 class="text-3xl font-bold">{{ project.name }}</h1>
           <p class="text-gray-500">{{ organization.name }}</p>
         </div>
-        <button
-          v-if="activeTab === 'resources'"
-          @click="openProvisioner"
-          class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
-        >
-          Provision Resource
-        </button>
+        <div v-if="activeTab === 'resources'" class="flex items-center gap-2">
+          <button
+            @click="refreshResources"
+            :disabled="resourceStore.loading"
+            class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition disabled:opacity-50"
+            title="Refresh resources from provider"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+          <button
+            @click="openProvisioner"
+            class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
+          >
+            Provision Resource
+          </button>
+        </div>
       </div>
 
       <!-- Tabs -->
@@ -135,9 +189,33 @@ const closeProvisioner = () => {
             Provision Your First Resource
           </button>
         </div>
-        <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div v-else class="bg-white border border-gray-200 rounded-lg overflow-hidden">
+          <div class="border-b border-gray-200 bg-gray-50 py-2 px-4 flex items-center gap-4 text-xs font-medium text-gray-600 uppercase tracking-wider">
+            <button @click="sortBy('name')" class="flex-shrink-0 w-32 flex items-center gap-1 hover:text-gray-900">
+              Name
+              <svg v-if="sortField === 'name'" class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                <path :d="sortDirection === 'asc' ? 'M5 10l5-5 5 5H5z' : 'M5 10l5 5 5-5H5z'" />
+              </svg>
+            </button>
+            <button @click="sortBy('status')" class="flex items-center gap-1 hover:text-gray-900">
+              Status
+              <svg v-if="sortField === 'status'" class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                <path :d="sortDirection === 'asc' ? 'M5 10l5-5 5 5H5z' : 'M5 10l5 5 5-5H5z'" />
+              </svg>
+            </button>
+            <div class="flex-1 flex items-center gap-2">
+              <button @click="sortBy('type')" class="flex items-center gap-1 hover:text-gray-900 w-48 flex-shrink-0">
+                Type
+                <svg v-if="sortField === 'type'" class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                  <path :d="sortDirection === 'asc' ? 'M5 10l5-5 5 5H5z' : 'M5 10l5 5 5-5H5z'" />
+                </svg>
+              </button>
+              <span class="flex-1">Access</span>
+            </div>
+            <div class="flex-shrink-0">Actions</div>
+          </div>
           <ResourceCard
-            v-for="resource in resources"
+            v-for="resource in sortedResources"
             :key="resource.id"
             :resource="resource"
           />
@@ -145,8 +223,8 @@ const closeProvisioner = () => {
       </div>
 
       <!-- SSH Keys Tab -->
-      <div v-if="activeTab === 'ssh'">
-        <SSHKeyManager :project-id="projectId" />
+      <div v-if="activeTab === 'ssh' && project">
+        <SSHKeyManager :project-id="project.id" />
       </div>
 
       <!-- Providers Tab -->
@@ -178,8 +256,8 @@ const closeProvisioner = () => {
 
       <!-- Resource Provisioner Modal -->
       <ResourceProvisioner
-        v-if="showProvisioner"
-        :project-id="projectId"
+        v-if="showProvisioner && project"
+        :project-id="project.id"
         :preselected-provider-id="selectedProviderId"
         @close="closeProvisioner"
       />

@@ -5,22 +5,27 @@ import { useOrganizationStore } from '@/stores/organization'
 import { useProjectStore } from '@/stores/project'
 
 const props = defineProps<{
-  orgId: string
+  orgSlug: string
 }>()
 
 const router = useRouter()
 const organizationStore = useOrganizationStore()
 const projectStore = useProjectStore()
 
-const organization = computed(() => organizationStore.getOrganizationById(props.orgId))
-const projects = computed(() => projectStore.getProjectsByOrganization(props.orgId))
+const organization = computed(() => organizationStore.getOrganizationBySlug(props.orgSlug))
+const projects = computed(() => {
+  const org = organization.value
+  return org ? projectStore.getProjectsByOrganization(org.id) : []
+})
 
 const newProjectName = ref('')
 const showCreateForm = ref(false)
+const errorMessage = ref('')
 const projectNameInput = ref<HTMLInputElement>()
 
 const toggleCreateForm = async () => {
   showCreateForm.value = !showCreateForm.value
+  errorMessage.value = ''
   if (showCreateForm.value) {
     await nextTick()
     projectNameInput.value?.focus()
@@ -28,16 +33,21 @@ const toggleCreateForm = async () => {
 }
 
 const createProject = () => {
-  if (newProjectName.value.trim()) {
-    const project = projectStore.createProject(newProjectName.value.trim(), props.orgId)
-    newProjectName.value = ''
-    showCreateForm.value = false
-    router.push(`/org/${props.orgId}/project/${project.id}`)
+  if (newProjectName.value.trim() && organization.value) {
+    try {
+      const project = projectStore.createProject(newProjectName.value.trim(), organization.value.id)
+      newProjectName.value = ''
+      showCreateForm.value = false
+      errorMessage.value = ''
+      router.push(`/${props.orgSlug}/${project.slug}`)
+    } catch (error) {
+      errorMessage.value = error instanceof Error ? error.message : 'Failed to create project'
+    }
   }
 }
 
-const goToProject = (projectId: string) => {
-  router.push(`/org/${props.orgId}/project/${projectId}`)
+const goToProject = (projectSlug: string) => {
+  router.push(`/${props.orgSlug}/${projectSlug}`)
 }
 
 const deleteProject = (projectId: string, event: Event) => {
@@ -80,6 +90,9 @@ const goBack = () => {
 
       <div v-if="showCreateForm" class="bg-white rounded-lg shadow-md p-6 mb-6">
         <h2 class="text-xl font-semibold mb-4">New Project</h2>
+        <div v-if="errorMessage" class="mb-4 p-3 bg-red-100 text-red-700 rounded-lg">
+          {{ errorMessage }}
+        </div>
         <form @submit.prevent="createProject" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-2">
@@ -120,7 +133,7 @@ const goBack = () => {
         <div
           v-for="project in projects"
           :key="project.id"
-          @click="goToProject(project.id)"
+          @click="goToProject(project.slug)"
           class="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition cursor-pointer"
         >
           <div class="flex justify-between items-start">

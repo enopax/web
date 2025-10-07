@@ -2,12 +2,14 @@
 export interface Organization {
   id: string
   name: string
+  slug: string
   created: string
 }
 
 export interface Project {
   id: string
   name: string
+  slug: string
   organizationId: string
   sshKeys: string[]
   created: string
@@ -21,6 +23,8 @@ export interface Resource {
   name: string
   status: string
   configuration: Record<string, any>
+  access?: string
+  message?: string
   created: string
 }
 

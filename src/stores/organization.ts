@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { Organization } from '@/types'
 import { useUserStore } from './user'
+import { slugify } from '@/utils/slugify'
 
 const STORAGE_KEY_PREFIX = 'platform-organizations'
 
@@ -40,9 +41,19 @@ export const useOrganizationStore = defineStore('organization', () => {
 
   // Create organization
   const createOrganization = (name: string): Organization => {
+    // Check if organization with this name already exists
+    const normalizedName = name.toLowerCase().trim()
+    const exists = organizations.value.some(
+      org => org.name.toLowerCase().trim() === normalizedName
+    )
+    if (exists) {
+      throw new Error(`Organization "${name}" already exists`)
+    }
+
     const org: Organization = {
       id: crypto.randomUUID(),
       name,
+      slug: slugify(name),
       created: new Date().toISOString()
     }
     organizations.value.push(org)
@@ -53,6 +64,11 @@ export const useOrganizationStore = defineStore('organization', () => {
   // Get organization by ID
   const getOrganizationById = (id: string): Organization | undefined => {
     return organizations.value.find(org => org.id === id)
+  }
+
+  // Get organization by slug
+  const getOrganizationBySlug = (slug: string): Organization | undefined => {
+    return organizations.value.find(org => org.slug === slug)
   }
 
   // Delete organization
@@ -77,6 +93,7 @@ export const useOrganizationStore = defineStore('organization', () => {
     organizations,
     createOrganization,
     getOrganizationById,
+    getOrganizationBySlug,
     deleteOrganization,
     updateOrganization,
     loadFromStorage

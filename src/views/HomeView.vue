@@ -8,10 +8,12 @@ const organizationStore = useOrganizationStore()
 
 const newOrgName = ref('')
 const showCreateForm = ref(false)
+const errorMessage = ref('')
 const orgNameInput = ref<HTMLInputElement>()
 
 const toggleCreateForm = async () => {
   showCreateForm.value = !showCreateForm.value
+  errorMessage.value = ''
   if (showCreateForm.value) {
     await nextTick()
     orgNameInput.value?.focus()
@@ -20,15 +22,20 @@ const toggleCreateForm = async () => {
 
 const createOrganization = () => {
   if (newOrgName.value.trim()) {
-    const org = organizationStore.createOrganization(newOrgName.value.trim())
-    newOrgName.value = ''
-    showCreateForm.value = false
-    router.push(`/org/${org.id}`)
+    try {
+      const org = organizationStore.createOrganization(newOrgName.value.trim())
+      newOrgName.value = ''
+      showCreateForm.value = false
+      errorMessage.value = ''
+      router.push(`/${org.slug}`)
+    } catch (error) {
+      errorMessage.value = error instanceof Error ? error.message : 'Failed to create organization'
+    }
   }
 }
 
-const goToOrganization = (orgId: string) => {
-  router.push(`/org/${orgId}`)
+const goToOrganization = (orgSlug: string) => {
+  router.push(`/${orgSlug}`)
 }
 
 const deleteOrg = (orgId: string, event: Event) => {
@@ -53,6 +60,9 @@ const deleteOrg = (orgId: string, event: Event) => {
 
     <div v-if="showCreateForm" class="bg-white rounded-lg shadow-md p-6 mb-6">
       <h2 class="text-xl font-semibold mb-4">New Organization</h2>
+      <div v-if="errorMessage" class="mb-4 p-3 bg-red-100 text-red-700 rounded-lg">
+        {{ errorMessage }}
+      </div>
       <form @submit.prevent="createOrganization" class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-2">
@@ -93,7 +103,7 @@ const deleteOrg = (orgId: string, event: Event) => {
       <div
         v-for="org in organizationStore.organizations"
         :key="org.id"
-        @click="goToOrganization(org.id)"
+        @click="goToOrganization(org.slug)"
         class="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition cursor-pointer"
       >
         <div class="flex justify-between items-start">

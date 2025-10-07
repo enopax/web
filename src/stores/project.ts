@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { Project } from '@/types'
 import { useUserStore } from './user'
+import { slugify } from '@/utils/slugify'
 
 const STORAGE_KEY_PREFIX = 'platform-projects'
 
@@ -40,9 +41,19 @@ export const useProjectStore = defineStore('project', () => {
 
   // Create project
   const createProject = (name: string, organizationId: string): Project => {
+    // Check if project with this name already exists in this organization
+    const normalizedName = name.toLowerCase().trim()
+    const exists = projects.value.some(
+      p => p.organizationId === organizationId && p.name.toLowerCase().trim() === normalizedName
+    )
+    if (exists) {
+      throw new Error(`Project "${name}" already exists in this organization`)
+    }
+
     const project: Project = {
       id: crypto.randomUUID(),
       name,
+      slug: slugify(name),
       organizationId,
       sshKeys: [],
       created: new Date().toISOString()
@@ -60,6 +71,11 @@ export const useProjectStore = defineStore('project', () => {
   // Get project by ID
   const getProjectById = (id: string): Project | undefined => {
     return projects.value.find(p => p.id === id)
+  }
+
+  // Get project by slug and organization slug
+  const getProjectBySlug = (organizationId: string, projectSlug: string): Project | undefined => {
+    return projects.value.find(p => p.organizationId === organizationId && p.slug === projectSlug)
   }
 
   // Add SSH key to project
@@ -103,6 +119,7 @@ export const useProjectStore = defineStore('project', () => {
     createProject,
     getProjectsByOrganization,
     getProjectById,
+    getProjectBySlug,
     addSshKey,
     removeSshKey,
     deleteProject,

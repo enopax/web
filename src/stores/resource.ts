@@ -75,25 +75,17 @@ export const useResourceStore = defineStore('resource', () => {
       const baseEndpoint = (provider as any)?._endpoint || '/resources'
       const endpoint = `/v1${baseEndpoint}`
 
-      // Merge resource name into configuration for providers that need it
-      const configurationWithDefaults = {
-        repositoryName: request.name,
-        ...request.configuration
-      }
-
       const response = await fetch(`${config.url}${endpoint}`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
           name: request.name,
-          configuration: configurationWithDefaults,
-          metadata: {
-            userId: userStore.username || 'anonymous',
-            projectId: request.projectId,
-            projectName: project?.name,
-            organizationId: project?.organizationId,
-            organisationName: organization?.name
-          }
+          sshKeys: project?.sshKeys || [],
+          userId: userStore.username || 'anonymous',
+          projectId: project?.slug,
+          projectName: project?.name,
+          organizationId: organization?.slug,
+          organisationName: organization?.name
         })
       })
 
@@ -112,6 +104,8 @@ export const useResourceStore = defineStore('resource', () => {
         name: request.name,
         status: data.status || 'provisioning',
         configuration: request.configuration,
+        access: data.access,
+        message: data.message,
         created: new Date().toISOString()
       }
 
@@ -217,6 +211,101 @@ export const useResourceStore = defineStore('resource', () => {
     return data.url || data.token
   }
 
+  // Refresh resources from provider
+  const refreshResourcesFromProvider = async (projectId: string) => {
+    loading.value = true
+    error.value = null
+
+    try {
+      const projectStore = useProjectStore()
+      const organizationStore = useOrganizationStore()
+      const providerStore = useProviderStore()
+
+      const project = projectStore.getProjectById(projectId)
+      if (!project) {
+        throw new Error('Project not found')
+      }
+
+      const organization = organizationStore.getOrganizationById(project.organizationId)
+      if (!organization) {
+        throw new Error('Organization not found')
+      }
+
+      // Get existing resources for this project (for comparison)
+      const projectResources = getResourcesByProject(projectId)
+
+      // Refresh from ALL available providers (not just ones with existing resources)
+      for (const provider of providerStore.providers) {
+        const config = providerStore.getProviderConfig(provider.id)
+
+        if (!config) continue
+
+        const headers: HeadersInit = {
+          'Content-Type': 'application/json'
+        }
+        if (config.apiKey && config.apiKey.trim() !== '') {
+          headers['X-API-Key'] = config.apiKey
+        }
+
+        const baseEndpoint = (provider as any)?._endpoint || '/resources'
+        const endpoint = `/v1${baseEndpoint}`
+
+        // Call list with org and project filtering
+        const response = await fetch(
+          `${config.url}${endpoint}?org=${encodeURIComponent(organization.name)}&project=${encodeURIComponent(project.name)}`,
+          { method: 'GET', headers }
+        )
+
+        if (!response.ok) {
+          console.error(`Failed to refresh from provider ${provider.id}`)
+          continue
+        }
+
+        const data = await response.json()
+        const providerResourceIds = new Set(
+          data.resources?.map((r: any) => r.id) || []
+        )
+
+        // Remove resources that no longer exist on provider
+        const providerResources = projectResources.filter(r => r.providerId === provider.id)
+        for (const resource of providerResources) {
+          if (!providerResourceIds.has(resource.id)) {
+            // Resource no longer exists on provider, remove from platform
+            resources.value = resources.value.filter(r => r.id !== resource.id)
+          }
+        }
+
+        // Add new resources from provider that aren't in platform yet
+        for (const providerResource of (data.resources || [])) {
+          if (!resources.value.find(r => r.id === providerResource.id)) {
+            // New resource found on provider, add to platform
+            const newResource: Resource = {
+              id: providerResource.id,
+              projectId: projectId,
+              providerId: provider.id,
+              type: (provider as any).typeId || 'unknown',
+              name: providerResource.name || providerResource.id,
+              status: providerResource.status || 'active',
+              configuration: {},
+              access: providerResource.access,
+              message: providerResource.message,
+              created: new Date().toISOString()
+            }
+
+            resources.value.push(newResource)
+          }
+        }
+      }
+
+      saveToStorage()
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Unknown error occurred'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
   // Initialize
   loadFromStorage()
 
@@ -229,6 +318,7 @@ export const useResourceStore = defineStore('resource', () => {
     getResourceById,
     deleteResource,
     callCustomEndpoint,
+    refreshResourcesFromProvider,
     loadFromStorage
   }
 })

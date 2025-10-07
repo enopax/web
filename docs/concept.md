@@ -57,7 +57,9 @@ Providers can expose resource-specific UIs (settings pages, monitoring dashboard
 
 **Characteristics**:
 - Unique ID and name
+- Slug for URL routing (generated from name)
 - Contains multiple projects
+- Duplicate names prevented (case-insensitive)
 - Logical grouping only (no permissions/billing)
 - Stored in localStorage
 
@@ -65,6 +67,8 @@ Providers can expose resource-specific UIs (settings pages, monitoring dashboard
 - Separate client work
 - Isolate team environments
 - Organize by business unit
+
+**Routing**: Organizations are accessed via slug-based URLs (`/:orgSlug`) instead of UUIDs for readable URLs.
 
 ### Projects
 

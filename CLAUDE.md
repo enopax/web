@@ -57,7 +57,9 @@ platform-simple/
 │   │   ├── provider.ts          # Provider discovery
 │   │   └── resource.ts          # Resource provisioning
 │   ├── router/
-│   │   └── index.ts             # Routes: /, /org/:id, /org/:id/project/:id
+│   │   └── index.ts             # Routes: /, /:orgSlug, /:orgSlug/:projectSlug
+│   ├── utils/
+│   │   └── slugify.ts           # Slugification utility for readable URLs
 │   ├── views/
 │   │   ├── HomeView.vue         # Organization list
 │   │   ├── OrganizationView.vue # Project list
@@ -116,10 +118,20 @@ platform-simple/
 
 **TypeScript:**
 ```typescript
-// Always define interfaces
+// Always define interfaces with slug fields
 export interface Organization {
   id: string
   name: string
+  slug: string  // Slugified name for URLs
+  createdAt: string
+}
+
+export interface Project {
+  id: string
+  name: string
+  slug: string  // Slugified name for URLs
+  organizationId: string
+  sshKeys: SSHKey[]
   createdAt: string
 }
 
@@ -179,9 +191,19 @@ export const useOrganizationStore = defineStore('organization', {
     },
 
     createOrganization(name: string) {
+      // Check for duplicates (case-insensitive)
+      const slug = slugify(name)
+      const exists = this.organizations.some(
+        org => org.slug === slug
+      )
+      if (exists) {
+        throw new Error('Organization with this name already exists')
+      }
+
       const org: Organization = {
         id: `org_${Date.now()}_${Math.random().toString(36).substring(7)}`,
         name,
+        slug,
         createdAt: new Date().toISOString()
       }
       this.organizations.push(org)
@@ -227,9 +249,11 @@ export const useOrganizationStore = defineStore('organization', {
 
 ### localStorage Keys
 
-- `platform-organizations` - Array of Organization objects
-- `platform-projects` - Array of Project objects
+- `platform-organizations` - Array of Organization objects (with slug field)
+- `platform-projects` - Array of Project objects (with slug field)
 - `platform-resources` - Array of Resource objects
+
+**Important**: Organizations and projects include a `slug` field generated from the name using `slugify()`. Slugs are used in URLs for readable routing (`/:orgSlug/:projectSlug`).
 
 **Never** change these keys without updating all stores.
 
@@ -272,14 +296,16 @@ Platform expects providers to implement:
 1. **Define route** in `src/router/index.ts`:
 ```typescript
 {
-  path: '/org/:orgId/project/:projectId/logs',
+  path: '/:orgSlug/:projectSlug/logs',
   name: 'logs',
   component: () => import('@/views/LogsView.vue')
 }
 ```
 
+**Note**: Routes use slugified names (`:orgSlug`, `:projectSlug`) instead of IDs for readable URLs.
+
 2. **Create view** in `src/views/LogsView.vue`
-3. **Add navigation** in relevant component
+3. **Add navigation** in relevant component using slug-based paths
 
 ### Add New Store Action
 
@@ -317,7 +343,7 @@ defineProps<{
 ### Call Provider API
 
 ```typescript
-// In store action
+// In store action - FLAT structure (no nested configuration/metadata)
 async provisionResource(config: ProvisionConfig) {
   const response = await fetch(`${providerUrl}/v1/${endpoint}`, {
     method: 'POST',
@@ -326,17 +352,14 @@ async provisionResource(config: ProvisionConfig) {
       ...(apiKey && { 'X-API-Key': apiKey })
     },
     body: JSON.stringify({
-      resourceId: generateId(),
-      typeId: config.typeId,
-      configuration: {
-        ...config.configuration,
-        sshKeys: formatSSHKeys(project.sshKeys)
-      },
-      metadata: {
-        organisationName: org.name,
-        projectName: project.name,
-        userId: 'user_default'
-      }
+      name: config.resourceName,
+      sshKeys: project.sshKeys.map(key => key.publicKey),  // Top level
+      userId: 'user_default',
+      projectId: project.slug,  // Slug, not UUID
+      projectName: project.name,
+      organizationId: org.slug,  // Slug, not UUID
+      organisationName: org.name,
+      ...config.customFields  // Any additional fields at top level
     })
   })
 
@@ -347,6 +370,8 @@ async provisionResource(config: ProvisionConfig) {
   return await response.json()
 }
 ```
+
+**Important**: Request structure is flat (no `configuration` or `metadata` containers). `projectId` and `organizationId` contain slugified names.
 
 ---
 

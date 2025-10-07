@@ -12,13 +12,13 @@ const router = createRouter({
       component: HomeView
     },
     {
-      path: '/org/:orgId',
+      path: '/:orgSlug',
       name: 'organization',
       component: OrganizationView,
       props: true
     },
     {
-      path: '/org/:orgId/project/:projectId',
+      path: '/:orgSlug/:projectSlug',
       name: 'project',
       component: ProjectView,
       props: true

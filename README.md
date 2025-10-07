@@ -24,8 +24,10 @@ This platform is designed for:
 
 ## Features
 
-- **Organization Management**: Create and manage organizations
+- **Organization Management**: Create and manage organizations with readable URLs
 - **Project Management**: Create projects within organizations with SSH key management
+- **Slug-based Routing**: Clean, readable URLs using slugified names (e.g., `my_org/my_project`)
+- **Duplicate Prevention**: Organizations and projects enforce unique names (case-insensitive)
 - **Provider Discovery**: Automatically discover providers from configured API endpoints
 - **Resource Provisioning**: Provision resources through provider APIs with custom configurations
 - **SSH Key Management**: Add and manage SSH keys for secure resource access
@@ -75,8 +77,10 @@ Configure provider API endpoints:
 
 ### Routing (`src/router/index.ts`)
 - `/` - Home (organization list)
-- `/org/:orgId` - Organization view (project list)
-- `/org/:orgId/project/:projectId` - Project view (resources, SSH keys, providers)
+- `/:orgSlug` - Organization view (project list)
+- `/:orgSlug/:projectSlug` - Project view (resources, SSH keys, providers)
+
+**Note**: Routes use slugified names (lowercase, underscores) instead of UUIDs for readable URLs.
 
 ### Views
 
@@ -164,17 +168,21 @@ Returns provider information:
 ```
 
 ### POST `/resources`
-Provision a resource:
+Provision a resource (flat structure):
 ```json
 {
-  "type": "vm",
   "name": "my-server",
-  "configuration": {
-    "sshKeys": ["ssh-rsa AAAA..."],
-    "customField": "value"
-  }
+  "sshKeys": ["ssh-rsa AAAA..."],
+  "userId": "username",
+  "projectId": "my_project",
+  "projectName": "My Project",
+  "organizationId": "my_org",
+  "organisationName": "My Org",
+  "customField": "value"
 }
 ```
+
+**Note**: SSH keys are sent at the top level. `projectId` and `organizationId` contain slugified names (not UUIDs).
 
 Returns:
 ```json
@@ -304,16 +312,23 @@ import { useProjectStore } from '@/stores/project'
 ## Data Persistence
 
 All data is stored in browser localStorage:
-- Organizations: `platform-organizations`
-- Projects: `platform-projects`
+- Organizations: `platform-organizations` (includes name and slug)
+- Projects: `platform-projects` (includes name and slug)
 - Resources: `platform-resources`
+
+**Note**: Organization and project slugs are generated from names using the slugification utility (`src/utils/slugify.ts`). Slugs use lowercase letters, numbers, and underscores only.
 
 Clear localStorage to reset all data.
 
 ## Important Notes
 
-1. **SSH Keys**: When provisioning resources, all SSH keys from the project are automatically included in the configuration
-2. **Custom Endpoints**: Buttons for custom endpoints call `/token` endpoint and open the returned URL in a new window
-3. **Provider Discovery**: Providers are discovered on first visit to project view
-4. **Error Handling**: API errors are displayed inline with user-friendly messages
-5. **Tailwind v4**: Using the new Tailwind CSS v4 with `@import "tailwindcss"` syntax
+1. **Slug-based URLs**: Routes use slugified names (e.g., `/my_org/my_project`) instead of UUIDs for better readability
+2. **Slugification**: Names are converted to lowercase with underscores, handling international characters (see `src/utils/slugify.ts`)
+3. **Duplicate Prevention**: Organization and project names must be unique (case-insensitive check)
+4. **SSH Keys**: When provisioning resources, all SSH keys from the project are automatically included at the top level of the request
+5. **Request Structure**: POST requests use a flat structure with `projectId`/`organizationId` containing slugs, not UUIDs
+6. **Resource Deletion**: Resources delete immediately without confirmation dialog
+7. **Custom Endpoints**: Buttons for custom endpoints call `/token` endpoint and open the returned URL in a new window
+8. **Provider Discovery**: Providers are discovered on first visit to project view
+9. **Error Handling**: API errors are displayed inline with user-friendly messages
+10. **Tailwind v4**: Using the new Tailwind CSS v4 with `@import "tailwindcss"` syntax
