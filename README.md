@@ -1,12 +1,12 @@
 # Enopax Platform (Simple)
 
-**A lightweight, frontend-only platform for managing cloud resources through Provider APIs**
+**A lightweight, frontend-only platform for managing cloud resources through Resource APIs**
 
 ---
 
 ## Purpose
 
-Enopax Platform (Simple) is a demonstration and development tool that connects to Provider APIs to enable users to provision and manage cloud resources. It provides an intuitive interface for:
+Enopax Platform (Simple) is a demonstration and development tool that connects to Resource APIs to enable users to provision and manage cloud resources. It provides an intuitive interface for:
 
 - **Organizing Resources**: Three-level hierarchy (Organization → Project → Resource)
 - **Managing Access**: Project-level SSH key management with automatic provisioning
@@ -17,7 +17,7 @@ Enopax Platform (Simple) is a demonstration and development tool that connects t
 This platform is designed for:
 - Local development and testing of provider APIs
 - Demos and proof-of-concepts
-- Understanding the Provider API pattern
+- Understanding the Resource API pattern
 - Internal tools in trusted environments
 
 **Note**: This is a frontend-only application with no authentication. All data is stored in browser localStorage. Not suitable for production use.
@@ -41,7 +41,7 @@ This platform is designed for:
 - `Project`: Project with SSH keys
 - `Resource`: Provisioned resources
 - `Provider`: Provider information from API
-- `ProviderConfig`: Provider API configuration
+- `ProviderConfig`: Resource API configuration
 - `ProvisionRequest`: Resource provisioning request
 
 ### Provider Configuration (`src/config/providers.ts`)
@@ -144,7 +144,7 @@ Configure provider API endpoints:
 - Configure Vue Router
 - Mount application
 
-## Provider API Integration
+## Resource API Integration
 
 The platform expects provider APIs to implement:
 
@@ -212,7 +212,7 @@ Returns:
 
 ## Quick Start
 
-See [docs/local-setup.md](./docs/local-setup.md) for running both platform and provider-api on localhost.
+See [docs/local-setup.md](./docs/local-setup.md) for running both platform and resource-api on localhost.
 
 ```bash
 # Install dependencies

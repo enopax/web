@@ -29,7 +29,7 @@ const logout = () => {
             <h1 class="text-2xl font-bold text-blue-600">Platform Simple</h1>
           </button>
           <nav class="flex gap-4 items-center">
-            <span class="text-sm text-gray-500">Provider API Integration</span>
+            <span class="text-sm text-gray-500">Resource API Integration</span>
             <div v-if="userStore.isLoggedIn" class="flex items-center gap-3 border-l border-gray-300 pl-4">
               <span class="text-sm font-medium text-gray-700">{{ userStore.username }}</span>
               <button

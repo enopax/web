@@ -1,4 +1,4 @@
-# Local Setup - Running Platform and Provider API Together
+# Local Setup - Running Platform and Resource API Together
 
 **Version:** 1.0
 **Date:** 2025-10-06
@@ -7,7 +7,7 @@
 
 ## Overview
 
-This guide explains how to run both the platform-simple frontend and the provider-api backend on localhost for local development and testing.
+This guide explains how to run both the platform-simple frontend and the resource-api backend on localhost for local development and testing.
 
 ---
 
@@ -24,7 +24,7 @@ This guide explains how to run both the platform-simple frontend and the provide
 
 ```
 IIIII/
-├── provider-api/          # Backend Provider API
+├── resource-api/          # Backend Resource API
 │   ├── lib/
 │   ├── provider/
 │   ├── server.js
@@ -38,13 +38,13 @@ IIIII/
 
 ---
 
-## Step 1: Start Provider API
+## Step 1: Start Resource API
 
-### Terminal 1: Provider API
+### Terminal 1: Resource API
 
 ```bash
-# Navigate to provider-api directory
-cd /Users/felix/work/IIIII/provider-api
+# Navigate to resource-api directory
+cd /Users/felix/work/IIIII/resource-api
 
 # Install dependencies (first time only)
 pnpm install
@@ -55,7 +55,7 @@ pnpm dev
 
 **Expected Output:**
 ```
-Enopax Provider API running on http://localhost:3001
+Enopax Resource API running on http://localhost:3001
 Providers loaded: 2
   - Example Resource Provider → /v1/resources
     └─ Resource Settings → /settings
@@ -63,9 +63,9 @@ Providers loaded: 2
     └─ Repository Settings → /settings
 ```
 
-**Provider API will run on:** `http://localhost:3001`
+**Resource API will run on:** `http://localhost:3001`
 
-### Verify Provider API
+### Verify Resource API
 
 Open a third terminal and test:
 
@@ -131,9 +131,9 @@ export const providerConfigs: ProviderConfig[] = [
 
 ### Enabling Authentication (Optional)
 
-If your provider-api has authentication enabled:
+If your resource-api has authentication enabled:
 
-1. **Provider API** (`provider-api/config.json`):
+1. **Resource API** (`resource-api/config.json`):
 ```json
 {
   "authentication": {
@@ -206,7 +206,7 @@ export const providerConfigs: ProviderConfig[] = [
 
 ## Troubleshooting
 
-### Provider API Not Starting
+### Resource API Not Starting
 
 **Error:** `Port 3001 already in use`
 
@@ -216,7 +216,7 @@ export const providerConfigs: ProviderConfig[] = [
 lsof -ti:3001 | xargs kill -9
 
 # Or use a different port
-# Edit provider-api/config.json:
+# Edit resource-api/config.json:
 {
   "server": {
     "port": 3002,
@@ -247,10 +247,10 @@ VITE_PORT=5174 pnpm dev
 
 **Error:** `Access to fetch at 'http://localhost:3001/...' from origin 'http://localhost:5173' has been blocked by CORS`
 
-**This shouldn't happen** because the provider-api allows all origins for development.
+**This shouldn't happen** because the resource-api allows all origins for development.
 
 **If it does occur:**
-1. Check provider-api is running
+1. Check resource-api is running
 2. Verify no proxy/firewall blocking requests
 3. Check browser console for actual error
 
@@ -259,7 +259,7 @@ VITE_PORT=5174 pnpm dev
 **Symptom:** "Providers" tab shows "Failed to load providers"
 
 **Solutions:**
-1. Verify provider-api is running: `curl http://localhost:3001/providers/info`
+1. Verify resource-api is running: `curl http://localhost:3001/providers/info`
 2. Check browser console for errors
 3. Verify provider config in `platform-simple/src/config/providers.ts`
 4. Restart both services
@@ -269,15 +269,15 @@ VITE_PORT=5174 pnpm dev
 **Symptom:** "Failed to provision resource" error
 
 **Debug Steps:**
-1. Check provider-api terminal for errors
+1. Check resource-api terminal for errors
 2. Check browser console for HTTP errors
 3. Verify JSON payload:
    ```bash
-   # Provider API logs show the request body
+   # Resource API logs show the request body
    ```
 4. Check scripts are executable:
    ```bash
-   ls -la provider-api/provider/git-repo/scripts/*.sh
+   ls -la resource-api/provider/git-repo/scripts/*.sh
    # Should show -rwxr-xr-x permissions
    ```
 
@@ -287,7 +287,7 @@ VITE_PORT=5174 pnpm dev
 
 **Debug Steps:**
 1. Check browser console for errors
-2. Verify provider-api logs show token request
+2. Verify resource-api logs show token request
 3. Check popup blocker settings
 4. Try opening in new incognito window
 
@@ -295,9 +295,9 @@ VITE_PORT=5174 pnpm dev
 
 ## Development Workflow
 
-### Making Changes to Provider API
+### Making Changes to Resource API
 
-1. Edit files in `provider-api/`
+1. Edit files in `resource-api/`
 2. Save changes
 3. Server auto-restarts (if using `pnpm dev`)
 4. Refresh platform browser tab to see changes
@@ -311,10 +311,10 @@ VITE_PORT=5174 pnpm dev
 
 ### Adding New Provider
 
-1. Create new provider in `provider-api/provider/my-provider/`
+1. Create new provider in `resource-api/provider/my-provider/`
 2. Add scripts and config.json
-3. Register in `provider-api/config.json`
-4. Restart provider-api
+3. Register in `resource-api/config.json`
+4. Restart resource-api
 5. Platform will auto-discover new provider
 
 ---
@@ -338,12 +338,12 @@ localStorage.clear()
 location.reload()
 ```
 
-### Provider API Data
+### Resource API Data
 
 Depends on provider implementation. For the git-repo provider:
 
 ```bash
-cd provider-api
+cd resource-api
 rm -rf git-repos/  # Delete all provisioned repositories
 ```
 
@@ -353,7 +353,7 @@ rm -rf git-repos/  # Delete all provisioned repositories
 
 | Service | Port | URL |
 |---------|------|-----|
-| Provider API | 3001 | http://localhost:3001 |
+| Resource API | 3001 | http://localhost:3001 |
 | Platform | 5173 | http://localhost:5173 |
 | Custom Endpoint Pages | 3001 | http://localhost:3001/v1/git/:id/settings |
 
@@ -363,7 +363,7 @@ rm -rf git-repos/  # Delete all provisioned repositories
 
 - Read [docs/concept.md](./concept.md) to understand the platform design
 - Read [docs/architecture.md](./architecture.md) for technical details
-- Check `provider-api/docs/custom-endpoints.md` for custom endpoint documentation
+- Check `resource-api/docs/custom-endpoints.md` for custom endpoint documentation
 - Explore the Vue components in `platform-simple/src/components/`
 
 ---
@@ -373,7 +373,7 @@ rm -rf git-repos/  # Delete all provisioned repositories
 1. **Keep both terminals visible** to see logs from both services
 2. **Use browser DevTools** to inspect API calls (Network tab)
 3. **Check localStorage** to see persisted data (Application tab)
-4. **Watch provider-api logs** to debug script execution
+4. **Watch resource-api logs** to debug script execution
 5. **Use jq** to format JSON responses: `curl ... | jq`
 
 ---

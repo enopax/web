@@ -49,7 +49,7 @@ Enopax Platform (Simple) is a single-page application (SPA) built with Vue.js 3,
                               │ HTTP/REST
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│                    Provider API (localhost:3001)                 │
+│                    Resource API (localhost:3001)                 │
 │  ┌───────────────────────────────────────────────────────────┐  │
 │  │  GET  /providers/info          → Provider discovery      │  │
 │  │  POST /v1/{endpoint}            → Provision resource     │  │
@@ -100,7 +100,7 @@ platform-simple/
 │   ├── types/
 │   │   └── index.ts            # TypeScript interfaces
 │   ├── config/
-│   │   └── providers.ts        # Provider API configuration
+│   │   └── providers.ts        # Resource API configuration
 │   ├── stores/
 │   │   ├── organization.ts     # Organization state
 │   │   ├── project.ts          # Project state
@@ -517,7 +517,7 @@ Response:
 - No encryption
 - Cleared on browser cache clear
 
-### Provider API Keys
+### Resource API Keys
 - Stored in plaintext in config
 - Sent in HTTP headers
 - Use HTTPS in production
@@ -588,7 +588,7 @@ dist/
 ```
 
 ### Environment Configuration
-Provider API URLs are hardcoded in `src/config/providers.ts`. For different environments:
+Resource API URLs are hardcoded in `src/config/providers.ts`. For different environments:
 1. Build separate bundles with different configs
 2. Use environment variables at build time
 3. Load config from external JSON file
@@ -598,7 +598,7 @@ Provider API URLs are hardcoded in `src/config/providers.ts`. For different envi
 ## Testing Strategy
 
 ### Manual Testing
-1. Start provider-api on localhost:3001
+1. Start resource-api on localhost:3001
 2. Start platform on localhost:5173
 3. Create organization
 4. Create project

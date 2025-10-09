@@ -8,7 +8,7 @@ This file provides guidance to Claude Code when working with the Enopax Platform
 ## 📚 Project Overview
 
 **Name**: Enopax Platform (Simple)
-**Purpose**: Frontend-only platform for managing cloud resources through Provider APIs
+**Purpose**: Frontend-only platform for managing cloud resources through Resource APIs
 **Architecture**: Vue.js 3 + TypeScript + Pinia + Vue Router + Tailwind CSS v4
 
 **Core Principle**: Lightweight, provider-agnostic platform that dynamically discovers providers and enables resource provisioning with SSH key management and custom endpoint access.
@@ -26,7 +26,7 @@ This file provides guidance to Claude Code when working with the Enopax Platform
 5. **src/views/** - Page-level components
 6. **src/components/** - Reusable components
 7. **src/types/index.ts** - TypeScript interfaces
-8. **src/config/providers.ts** - Provider API configuration
+8. **src/config/providers.ts** - Resource API configuration
 
 ### Technology Stack
 
@@ -50,7 +50,7 @@ platform-simple/
 │   ├── types/
 │   │   └── index.ts             # All TypeScript interfaces
 │   ├── config/
-│   │   └── providers.ts         # Provider API endpoints
+│   │   └── providers.ts         # Resource API endpoints
 │   ├── stores/
 │   │   ├── organization.ts      # Organization CRUD + localStorage
 │   │   ├── project.ts           # Project CRUD + SSH keys
@@ -257,7 +257,7 @@ export const useOrganizationStore = defineStore('organization', {
 
 **Never** change these keys without updating all stores.
 
-### Provider API Integration
+### Resource API Integration
 
 Platform expects providers to implement:
 
@@ -340,7 +340,7 @@ defineProps<{
 }>()
 ```
 
-### Call Provider API
+### Call Resource API
 
 ```typescript
 // In store action - FLAT structure (no nested configuration/metadata)
@@ -381,12 +381,12 @@ async provisionResource(config: ProvisionConfig) {
 
 **Providers not loading:**
 - Check `src/config/providers.ts` URLs
-- Verify provider-api is running
+- Verify resource-api is running
 - Check browser console for CORS errors
 - Check Network tab for failed requests
 
 **Resource provisioning fails:**
-- Check provider-api logs
+- Check resource-api logs
 - Verify configuration matches schema
 - Check SSH key format
 - Verify API key if authentication enabled
@@ -400,7 +400,7 @@ async provisionResource(config: ProvisionConfig) {
 **Custom endpoint doesn't open:**
 - Check popup blocker settings
 - Verify token endpoint returns URL
-- Check provider-api logs for errors
+- Check resource-api logs for errors
 - Try in incognito mode
 
 **TypeScript errors:**
@@ -438,7 +438,7 @@ pnpm preview  # Test production build
 
 ### Testing Changes
 
-1. Start provider-api on localhost:3001
+1. Start resource-api on localhost:3001
 2. Start platform on localhost:5173
 3. Create organization
 4. Create project
@@ -513,7 +513,7 @@ When implementing new features:
 2. **Create store** - Add actions and state
 3. **Build component** - Use Composition API + Tailwind
 4. **Add route** - If page-level feature
-5. **Test manually** - With provider-api running
+5. **Test manually** - With resource-api running
 6. **Check TypeScript** - Run `pnpm type-check`
 7. **Test end-to-end** - Full user flow
 
@@ -526,7 +526,7 @@ When implementing new features:
 - [ ] Only Tailwind CSS used
 - [ ] Pinia stores for state management
 - [ ] localStorage properly persisted
-- [ ] Provider API calls correct
+- [ ] Resource API calls correct
 - [ ] Error handling present
 - [ ] British English spelling
 - [ ] No emojis (unless requested)

@@ -7,7 +7,7 @@
 
 ## Overview
 
-Enopax Platform (Simple) is a lightweight, frontend-only platform that connects to one or more **Provider APIs** to enable users to provision, manage, and monitor cloud resources. It provides a clean, intuitive interface for organizing resources into **Organizations** and **Projects**, with built-in SSH key management for secure access.
+Enopax Platform (Simple) is a lightweight, frontend-only platform that connects to one or more **Resource APIs** to enable users to provision, manage, and monitor cloud resources. It provides a clean, intuitive interface for organizing resources into **Organizations** and **Projects**, with built-in SSH key management for secure access.
 
 ---
 
@@ -278,4 +278,4 @@ Currently configured for single provider API endpoint. Multi-provider support is
 
 ---
 
-*This platform is designed as a simple, functional demo of the Provider API pattern. For production use, consider adding authentication, backend persistence, and proper access control.*
+*This platform is designed as a simple, functional demo of the Resource API pattern. For production use, consider adding authentication, backend persistence, and proper access control.*
