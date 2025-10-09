@@ -7,7 +7,7 @@
 
 ## Overview
 
-This guide explains how to run both the platform-simple frontend and the resource-api backend on localhost for local development and testing.
+This guide explains how to run both the resource-api-frontend frontend and the resource-api backend on localhost for local development and testing.
 
 ---
 
@@ -29,7 +29,7 @@ IIIII/
 │   ├── provider/
 │   ├── server.js
 │   └── package.json
-└── platform-simple/       # Frontend Platform
+└── resource-api-frontend/       # Frontend Platform
     ├── src/
     ├── docs/
     ├── vite.config.ts
@@ -82,8 +82,8 @@ You should see JSON with provider information including custom endpoints.
 ### Terminal 2: Platform Simple
 
 ```bash
-# Navigate to platform-simple directory
-cd /Users/felix/work/IIIII/platform-simple
+# Navigate to resource-api-frontend directory
+cd /Users/felix/work/IIIII/resource-api-frontend
 
 # Install dependencies (first time only)
 pnpm install
@@ -118,7 +118,7 @@ You should see the Enopax Platform home page.
 
 The platform is pre-configured to connect to `http://localhost:3001`.
 
-**Configuration file:** `platform-simple/src/config/providers.ts`
+**Configuration file:** `resource-api-frontend/src/config/providers.ts`
 
 ```typescript
 export const providerConfigs: ProviderConfig[] = [
@@ -143,7 +143,7 @@ If your resource-api has authentication enabled:
 }
 ```
 
-2. **Platform** (`platform-simple/src/config/providers.ts`):
+2. **Platform** (`resource-api-frontend/src/config/providers.ts`):
 ```typescript
 export const providerConfigs: ProviderConfig[] = [
   {
@@ -224,7 +224,7 @@ lsof -ti:3001 | xargs kill -9
   }
 }
 
-# Update platform-simple/src/config/providers.ts:
+# Update resource-api-frontend/src/config/providers.ts:
 {
   url: 'http://localhost:3002'
 }
@@ -261,7 +261,7 @@ VITE_PORT=5174 pnpm dev
 **Solutions:**
 1. Verify resource-api is running: `curl http://localhost:3001/providers/info`
 2. Check browser console for errors
-3. Verify provider config in `platform-simple/src/config/providers.ts`
+3. Verify provider config in `resource-api-frontend/src/config/providers.ts`
 4. Restart both services
 
 ### Resource Provisioning Fails
@@ -304,7 +304,7 @@ VITE_PORT=5174 pnpm dev
 
 ### Making Changes to Platform
 
-1. Edit files in `platform-simple/src/`
+1. Edit files in `resource-api-frontend/src/`
 2. Save changes
 3. Vite hot-reloads automatically
 4. See changes immediately in browser
@@ -364,7 +364,7 @@ rm -rf git-repos/  # Delete all provisioned repositories
 - Read [docs/concept.md](./concept.md) to understand the platform design
 - Read [docs/architecture.md](./architecture.md) for technical details
 - Check `resource-api/docs/custom-endpoints.md` for custom endpoint documentation
-- Explore the Vue components in `platform-simple/src/components/`
+- Explore the Vue components in `resource-api-frontend/src/components/`
 
 ---
 

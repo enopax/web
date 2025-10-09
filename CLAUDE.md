@@ -1,13 +1,13 @@
 # CLAUDE.md
 
 **AI Assistant Reference File**
-This file provides guidance to Claude Code when working with the Enopax Platform (Simple) repository.
+This file provides guidance to Claude Code when working with the Enopax Resource API Frontend repository.
 
 ---
 
 ## 📚 Project Overview
 
-**Name**: Enopax Platform (Simple)
+**Name**: Enopax Resource API Frontend
 **Purpose**: Frontend-only platform for managing cloud resources through Resource APIs
 **Architecture**: Vue.js 3 + TypeScript + Pinia + Vue Router + Tailwind CSS v4
 
@@ -42,7 +42,7 @@ This file provides guidance to Claude Code when working with the Enopax Platform
 ## 📂 Project Structure
 
 ```
-platform-simple/
+resource-api-frontend/
 ├── src/
 │   ├── main.ts                  # App initialization
 │   ├── App.vue                  # Root component

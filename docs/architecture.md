@@ -1,4 +1,4 @@
-# Architecture - Enopax Platform (Simple)
+# Architecture - Enopax Resource API Frontend
 
 **Version:** 1.0
 **Date:** 2025-10-06
@@ -7,7 +7,7 @@
 
 ## Overview
 
-Enopax Platform (Simple) is a single-page application (SPA) built with Vue.js 3, TypeScript, Pinia, and Tailwind CSS. It runs entirely in the browser with no backend server, using localStorage for persistence and REST APIs for provider communication.
+Enopax Resource API Frontend is a single-page application (SPA) built with Vue.js 3, TypeScript, Pinia, and Tailwind CSS. It runs entirely in the browser with no backend server, using localStorage for persistence and REST APIs for provider communication.
 
 ---
 
@@ -92,7 +92,7 @@ Enopax Platform (Simple) is a single-page application (SPA) built with Vue.js 3,
 ## Project Structure
 
 ```
-platform-simple/
+resource-api-frontend/
 ├── src/
 │   ├── main.ts                 # App entry point
 │   ├── App.vue                 # Root component

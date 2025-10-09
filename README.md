@@ -1,4 +1,4 @@
-# Enopax Platform (Simple)
+# Enopax Resource API Frontend
 
 **A lightweight, frontend-only platform for managing cloud resources through Resource APIs**
 
@@ -6,7 +6,7 @@
 
 ## Purpose
 
-Enopax Platform (Simple) is a demonstration and development tool that connects to Resource APIs to enable users to provision and manage cloud resources. It provides an intuitive interface for:
+Enopax Resource API Frontend is a demonstration and development tool that connects to Resource APIs to enable users to provision and manage cloud resources. It provides an intuitive interface for:
 
 - **Organizing Resources**: Three-level hierarchy (Organization → Project → Resource)
 - **Managing Access**: Project-level SSH key management with automatic provisioning
