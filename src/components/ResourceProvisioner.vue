@@ -34,15 +34,8 @@ const provider = computed(() =>
 
 // Auto-detect resource type from provider
 const resourceType = computed(() => {
-  if (provider.value) {
-    // First try to get from resourceType property (if provider has it)
-    if ((provider.value as any).resourceType) {
-      return (provider.value as any).resourceType.typeId
-    }
-    // Fallback to first capability
-    if (provider.value.capabilities && provider.value.capabilities.length > 0) {
-      return provider.value.capabilities[0]
-    }
+  if (provider.value && (provider.value as any).resourceType) {
+    return (provider.value as any).resourceType.typeId
   }
   return ''
 })
