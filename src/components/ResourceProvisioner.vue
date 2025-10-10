@@ -34,14 +34,31 @@ const provider = computed(() =>
 
 // Auto-detect resource type from provider
 const resourceType = computed(() => {
-  if (provider.value && (provider.value as any).resourceType) {
-    return (provider.value as any).resourceType.typeId
+  if (provider.value) {
+    // First try to get from resourceType property (if provider has it)
+    if ((provider.value as any).resourceType) {
+      return (provider.value as any).resourceType.typeId
+    }
+    // Fallback to first capability
+    if (provider.value.capabilities && provider.value.capabilities.length > 0) {
+      return provider.value.capabilities[0]
+    }
   }
   return ''
 })
 
 const provision = async () => {
-  if (!selectedProviderId.value || !resourceType.value || !resourceName.value) {
+  if (!selectedProviderId.value) {
+    error.value = 'Please select a provider'
+    return
+  }
+
+  if (!resourceType.value) {
+    error.value = 'Provider has no resource type configured'
+    return
+  }
+
+  if (!resourceName.value.trim()) {
     error.value = 'Please enter a resource name'
     return
   }
