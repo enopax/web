@@ -288,7 +288,7 @@ export const useResourceStore = defineStore('resource', () => {
               id: providerResource.id,
               projectId: projectId,
               providerId: provider.id,
-              type: (provider as any).typeId || 'unknown',
+              type: (provider as any).resourceType?.typeId || 'unknown',
               name: providerResource.name || providerResource.id,
               status: providerResource.status || 'active',
               configuration: {},
