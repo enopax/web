@@ -262,8 +262,13 @@ export const useResourceStore = defineStore('resource', () => {
         }
 
         const data = await response.json()
+
+        // Handle different response formats (resources, agents, etc.)
+        // Find the array property in the response
+        const resourceList = data.resources || data.agents || data.items || []
+
         const providerResourceIds = new Set(
-          data.resources?.map((r: any) => r.id) || []
+          resourceList.map((r: any) => r.id)
         )
 
         // Remove resources that no longer exist on provider
@@ -276,7 +281,7 @@ export const useResourceStore = defineStore('resource', () => {
         }
 
         // Add new resources from provider that aren't in platform yet
-        for (const providerResource of (data.resources || [])) {
+        for (const providerResource of resourceList) {
           if (!resources.value.find(r => r.id === providerResource.id)) {
             // New resource found on provider, add to platform
             const newResource: Resource = {
