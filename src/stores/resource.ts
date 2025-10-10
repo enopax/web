@@ -280,9 +280,11 @@ export const useResourceStore = defineStore('resource', () => {
           }
         }
 
-        // Add new resources from provider that aren't in platform yet
+        // Add or update resources from provider
         for (const providerResource of resourceList) {
-          if (!resources.value.find(r => r.id === providerResource.id)) {
+          const existingResource = resources.value.find(r => r.id === providerResource.id)
+
+          if (!existingResource) {
             // New resource found on provider, add to platform
             const newResource: Resource = {
               id: providerResource.id,
@@ -298,6 +300,13 @@ export const useResourceStore = defineStore('resource', () => {
             }
 
             resources.value.push(newResource)
+          } else {
+            // Update existing resource with fresh data from provider
+            existingResource.type = (provider as any).resourceType?.typeId || existingResource.type
+            existingResource.name = providerResource.name || existingResource.name
+            existingResource.status = providerResource.status || existingResource.status
+            existingResource.access = providerResource.access || existingResource.access
+            existingResource.message = providerResource.message
           }
         }
       }
