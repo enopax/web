@@ -206,38 +206,39 @@ This document defines the complete technology stack for Enopax Web v2.0, transit
 ## Authentication Stack
 
 ### Identity Provider
-- **Authelia 4.39+**
-  - OpenID Connect 1.0 Provider (Certified)
-  - WebAuthn/Passkey support
-  - File-based user storage (YAML)
-  - Built-in security features
-  - Lightweight (Go binary)
+- **Dex (Custom Build with YAML Storage)**
+  - OpenID Connect provider (CNCF project)
+  - Custom YAML file-based storage backend
+  - gRPC API for user management
+  - Connector ecosystem (GitHub, LDAP, SAML, etc.)
+  - Lightweight Go binary (~30-50MB memory)
+  - Implementation location: `Platform/dex/storage/yamlfile/`
 
-### Session Storage (Authelia)
-- **Redis 7.x** (Production)
-  - In-memory session store
-  - Fast access
-  - TTL support
-  - Persistence optional
+### Session Storage (Dex)
+- **YAML Files** (User credentials)
+  - No database required
+  - Human-readable format
+  - Git-friendly
+  - Easy backup (tar/rsync)
+  - Files in `/opt/enopax/dex/data/passwords/`
 
-- **SQLite** (Development/Small deployments)
-  - File-based alternative
-  - No separate service needed
-  - Good enough for <100 concurrent users
+- **In-Memory** (Active sessions/tokens)
+  - Auth requests, codes, refresh tokens
+  - Automatic garbage collection
+  - Persisted to YAML on creation
 
 ### Password Hashing
-- **Argon2id** (via Authelia)
-  - Memory-hard algorithm
-  - Resistant to GPU attacks
+- **Bcrypt** (via Dex)
+  - Cost factor 10
+  - Automatic salt generation
   - Industry standard
-  - Configurable parameters
+  - Compatible with htpasswd
 
 ### WebAuthn/Passkeys
-- **Built into Authelia**
-  - FIDO2 compliant
-  - Passwordless authentication
-  - Biometric support
-  - Hardware key support
+- **Not yet supported**
+  - On Dex roadmap
+  - Alternative: GitHub/LDAP connectors
+  - Can add third-party passkey service later
 
 ---
 
@@ -574,8 +575,7 @@ jobs:
 ```
 
 ### Infrastructure
-- **Authelia:** Docker image or binary
-- **Redis:** Docker image (optional)
+- **Dex:** Custom-built binary (`Platform/dex/bin/dex`)
 - **Caddy:** Binary or Docker image
 - **Node.js:** 20 LTS (via nvm or system package)
 
@@ -632,7 +632,7 @@ jobs:
 | **Frontend Framework** | Vue 3 | Already in use, mature, TypeScript support |
 | **Backend Framework** | Fastify | Performance, TypeScript-first, schema validation |
 | **Language** | TypeScript | Type safety, shared types, better DX |
-| **Auth Provider** | Authelia | File-based, OIDC certified, passkey support |
+| **Auth Provider** | Dex (custom) | YAML file-based, OIDC, gRPC API, already implemented |
 | **Data Storage** | JSON files | Simple, no DB, easy backup, version control |
 | **Web Server** | Caddy | Auto HTTPS, simple config, security headers |
 | **Deployment** | SSH + Git | Simple, reliable, tag-triggered |

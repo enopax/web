@@ -1,20 +1,19 @@
 # Authentication Strategy - Enopax Web
 
-**Version:** 1.0
-**Date:** 2025-11-09
+**Version:** 2.0
+**Date:** 2025-11-17
 **Status:** Production Design
 
 ---
 
 ## Overview
 
-Enopax Web requires a production-grade authentication system that:
-- Is **self-hosted** (no external SaaS dependencies)
-- Supports **OIDC** (OpenID Connect) for SSO across services
-- Works with **file-based storage** (no database requirement)
-- Supports **passkeys** (WebAuthn) for phishing-resistant authentication
-- Provides **email/password** authentication as fallback
-- Is **open source** and actively maintained
+Enopax Web uses **custom Dex with YAML file-based storage** for authentication. This provides:
+- **Self-hosted** OIDC provider (no external SaaS dependencies)
+- **OIDC** (OpenID Connect) for SSO across services
+- **YAML file-based storage** (no database requirement)
+- **Open source** and actively maintained (CNCF project)
+- **Git-friendly** user management
 
 ---
 
@@ -24,12 +23,12 @@ Enopax Web requires a production-grade authentication system that:
 
 1. **Authentication Methods**
    - Email + password (primary)
-   - Passkeys / WebAuthn (passwordless alternative)
-   - Future: TOTP 2FA (optional additional security)
+   - Future: Connectors (GitHub, LDAP, etc.)
+   - Future: WebAuthn/Passkeys (via Dex roadmap)
 
 2. **OIDC Provider**
    - Must act as OIDC identity provider (IdP)
-   - Issue JWT tokens with custom claims (`tenant_id`, `email`, `user_id`)
+   - Issue JWT tokens with custom claims (`tenant_id`, `email`, `user_id`, `groups`)
    - Support standard OIDC flows (Authorization Code, Refresh Token)
    - Enable SSO for multiple services:
      - Web platform frontend
@@ -37,10 +36,10 @@ Enopax Web requires a production-grade authentication system that:
      - Future: CLI tools, mobile apps
 
 3. **User Management**
-   - User registration (email + password/passkey)
-   - Password reset flow
-   - Email verification (optional)
-   - Account lockout on failed attempts
+   - User CRUD via files (YAML format)
+   - Password hashing (bcrypt)
+   - Group-based tenant isolation
+   - gRPC API for programmatic user management
 
 4. **Session Management**
    - JWT access tokens (short-lived, 15 minutes)
@@ -49,283 +48,155 @@ Enopax Web requires a production-grade authentication system that:
    - Token introspection
 
 5. **Multi-Tenancy**
-   - Users belong to one tenant
-   - JWT contains `tenant_id` claim
-   - Tenant lookup via email domain (optional) or user table
+   - Users belong to one tenant via groups
+   - JWT contains `groups` claim with tenant membership
+   - Tenant lookup via group prefix (`tenants/<tenant_id>`)
 
 ### Non-Functional Requirements
 
 1. **Storage**
-   - Must support file-based storage (YAML, JSON, or flat files)
-   - No mandatory database dependency
-   - Should be able to scale to ~10k users per instance
+   - YAML file-based storage (no database)
+   - Human-readable user files
+   - Git-friendly for version control
+   - Should scale to ~1,000 users per instance
 
 2. **Deployment**
-   - Single binary or Docker container
-   - Minimal configuration
-   - Easy to backup (copy config files)
-   - Lightweight (<100MB memory footprint)
+   - Single binary
+   - Simple configuration (YAML)
+   - Easy to backup (copy files)
+   - Lightweight (<50MB memory footprint)
 
 3. **Security**
-   - Industry-standard encryption (Argon2id for passwords)
+   - Bcrypt password hashing
    - CSRF protection
-   - Rate limiting
+   - Rate limiting (via reverse proxy)
    - Secure session storage
 
 4. **Compliance**
-   - OIDC Certified (preferred)
+   - OIDC compliant
    - GDPR-compliant (data stored on-premises)
    - Audit logging capabilities
 
 ---
 
-## Solution Evaluation
+## Solution: Custom Dex with YAML File Storage
 
-### Option 1: Authelia ⭐ **RECOMMENDED**
-
-**Type:** OIDC provider + authentication portal
-**License:** Apache 2.0
-**Language:** Go
-**Status:** Active, OpenID Certified™
-
-#### Pros ✅
-- **File-based storage:** Supports YAML configuration + file-based users
-- **Passkey support:** WebAuthn/FIDO2 support since v4.39.0 (passwordless login)
-- **OIDC provider:** Full OpenID Connect 1.0 Provider (Certified)
-- **Lightweight:** Single binary deployment, ~50MB memory
-- **Active development:** Regular releases, strong community
-- **Built-in features:**
-  - Email/password authentication
-  - Password reset via email
-  - Session management
-  - Rate limiting
-  - Brute force protection
-  - Audit logging
-
-#### Cons ⚠️
-- Requires Redis for session storage (can use file-based alternative with degraded performance)
-- Some passkey OIDC workflow issues reported (likely fixed in recent versions)
-- Primarily designed as reverse proxy SSO (not standalone auth API)
-
-#### Configuration Example
-```yaml
-# configuration.yml
-server:
-  address: 'tcp://0.0.0.0:9091'
-
-log:
-  level: info
-
-authentication_backend:
-  file:
-    path: /config/users_database.yml
-    password:
-      algorithm: argon2id
-
-access_control:
-  default_policy: deny
-
-session:
-  cookies:
-    - name: authelia_session
-      domain: enopax.io
-      authelia_url: https://auth.enopax.io
-
-storage:
-  local:
-    path: /config/db.sqlite3
-
-notifier:
-  filesystem:
-    filename: /config/notification.txt
-
-identity_providers:
-  oidc:
-    hmac_secret: <random-64-char-string>
-    issuer_private_key: |
-      -----BEGIN RSA PRIVATE KEY-----
-      ...
-      -----END RSA PRIVATE KEY-----
-    clients:
-      - client_id: enopax-web
-        client_name: Enopax Web Platform
-        client_secret: <bcrypt-hash>
-        public: false
-        authorization_policy: two_factor
-        redirect_uris:
-          - https://web.enopax.io/auth/callback
-        scopes:
-          - openid
-          - profile
-          - email
-        grant_types:
-          - authorization_code
-          - refresh_token
-
-webauthn:
-  disable: false
-  timeout: 60s
-  display_name: Enopax
-  attestation_conveyance_preference: indirect
-```
-
-```yaml
-# users_database.yml
-users:
-  alice:
-    disabled: false
-    displayname: Alice Smith
-    password: "$argon2id$v=19$m=65536,t=3,p=4$..."
-    email: alice@acme.com
-    groups:
-      - admins
-      - tenants/acme_corp
-```
-
-#### Integration Architecture
-```
-┌─────────────┐
-│   Browser   │
-└──────┬──────┘
-       │ 1. Access protected route
-       ▼
-┌─────────────────┐
-│  Enopax Web     │
-│  (Vue SPA)      │
-└──────┬──────────┘
-       │ 2. Redirect to Authelia
-       ▼
-┌─────────────────┐
-│   Authelia      │
-│   (OIDC IdP)    │
-└──────┬──────────┘
-       │ 3. Login (email+pass or passkey)
-       │ 4. Issue JWT with tenant_id claim
-       ▼
-┌─────────────────┐
-│  Enopax API     │
-│  (Backend)      │
-└──────┬──────────┘
-       │ 5. Validate JWT
-       │ 6. Extract tenant_id
-       │ 7. Read data/tenants/<tenant_id>/
-       ▼
-┌─────────────────┐
-│  File System    │
-│  data/tenants/  │
-└─────────────────┘
-```
-
----
-
-### Option 2: ORY Hydra
-
-**Type:** OAuth 2.0 / OIDC server (headless)
-**License:** Apache 2.0
-**Language:** Go
-
-#### Pros ✅
-- Industry-grade, OpenID Certified™
-- Used by OpenAI and other large companies
-- Highly scalable
-- Excellent documentation
-
-#### Cons ⚠️
-- **Requires PostgreSQL/MySQL** (no file-based storage)
-- Headless (requires building custom login UI)
-- More complex setup
-- Overkill for file-based deployment
-
-**Verdict:** ❌ Not suitable due to database requirement
-
----
-
-### Option 3: Dex
+### Why Dex?
 
 **Type:** Federated OpenID Connect provider
-**License:** Apache 2.0
+**License:** Apache 2.0 (CNCF project)
 **Language:** Go
+**Custom Implementation:** YAML file storage backend (`Platform/dex/storage/yamlfile/`)
 
 #### Pros ✅
-- CNCF project, actively maintained
-- Lightweight
-- Supports multiple connectors (GitHub, LDAP, SAML, etc.)
+- **File-based storage:** Custom YAML backend (fully implemented)
+- **OIDC provider:** Industry-standard OpenID Connect
+- **Lightweight:** Single Go binary, ~30-50MB memory
+- **Active development:** CNCF sandbox project, regular releases
+- **gRPC API:** Programmatic user management
+- **Connector system:** Can federate to GitHub, LDAP, SAML, etc.
+- **Battle-tested:** Used by Kubernetes and other large projects
+- **Already implemented:** Custom YAML storage backend complete at `Platform/dex/`
 
 #### Cons ⚠️
-- **File-based storage only for dev/testing** (not production)
-- **Requires database for production** (Postgres, MySQL, etcd, Kubernetes)
-- **No built-in user management** (delegates to connectors)
-- **No passkey/WebAuthn support**
-- Designed for federation, not standalone auth
+- **No built-in WebAuthn:** Passkeys not supported yet (roadmap item)
+- **Custom build required:** YAML storage requires building from source
+- **File-based limits:** Not suitable for >10,000 users
 
-**Verdict:** ❌ Not suitable due to database requirement and lack of passkey support
+#### Why Not Authelia?
+
+While Authelia was initially considered, we have:
+- ✅ Already implemented custom Dex with YAML storage
+- ✅ Complete integration at `Platform/dex/` and `Platform/idp/`
+- ✅ Working scripts for build, start, user management
+- ✅ Comprehensive documentation
+- ✅ Tested and validated implementation
 
 ---
 
-### Option 4: Keycloak
+## Custom YAML File Storage
 
-**Type:** Full IAM platform
-**License:** Apache 2.0
-**Language:** Java
+### Implementation Location
 
-#### Pros ✅
-- Feature-rich, enterprise-grade
-- Supports passkeys/WebAuthn
-- Excellent admin UI
-- OIDC Certified
+**Source Code:** `Platform/dex/storage/yamlfile/`
+- `yamlfile.go` - Core storage implementation
+- `yamlfile_ops.go` - All CRUD operations
 
-#### Cons ⚠️
-- **Requires PostgreSQL/MySQL** (no file-based storage)
-- Heavy resource usage (~500MB+ memory)
-- Complex setup and configuration
-- Overkill for simple use case
+**Configuration:** `Platform/dex/cmd/dex/config.go`
+- Registered as storage backend
+- Available as `type: yamlfile` in config
 
-**Verdict:** ❌ Too heavyweight and requires database
+**Scripts:** `Platform/idp/scripts/`
+- `build-dex.sh` - Build custom Dex
+- `start-dex-yamlfile.sh` - Start Dex with YAML storage
+- `add-user.sh` - Add users to YAML files
+
+### Directory Structure
+
+```
+data/
+├── passwords/              # User credentials
+│   ├── 08a8684b-...-5466.yaml
+│   └── f3d4f6c7-...-5e6f.yaml
+├── clients/               # OAuth2 clients
+│   ├── enopax-web.yaml
+│   └── kubernetes.yaml
+├── auth-requests/         # Active auth requests
+├── auth-codes/            # Authorization codes
+├── refresh-tokens/        # Refresh tokens
+├── offline-sessions/      # Offline sessions
+├── connectors/            # Identity connectors (GitHub, LDAP, etc.)
+├── device-requests/       # Device flow requests
+├── device-tokens/         # Device flow tokens
+└── keys/                  # Signing keys
+    └── signing-keys.yaml
+```
+
+### YAML Format Examples
+
+#### User File (`data/passwords/<user-id>.yaml`)
+
+```yaml
+email: admin@enopax.io
+hash: $2a$10$2b2cU8CPhOTaGrs1HRQuAueS7JTT5ZHsHSzYiFPm1leZck7Mc8T4W
+username: admin
+userID: 08a8684b-db88-4b73-90a9-3cd1661f5466
+```
+
+#### Client File (`data/clients/enopax-web.yaml`)
+
+```yaml
+id: enopax-web
+secret: <bcrypt-hash>
+name: Enopax Web Platform
+redirectURIs:
+  - https://web.enopax.io/auth/callback
+  - https://web.enopax.io/api/auth/callback/dex
+public: false
+trustedPeers: []
+```
+
+### Features
+
+- ✅ Full CRUD operations for all Dex resources
+- ✅ Automatic garbage collection of expired tokens
+- ✅ Concurrent access via mutex locks
+- ✅ Human-readable, Git-friendly format
+- ✅ No database dependencies
+- ✅ Easy backup (tar/rsync)
 
 ---
 
-### Option 5: Custom Implementation
-
-**Build own OIDC server using library**
-
-#### Libraries to Consider:
-- **node-oidc-provider** (Node.js) - Certified OIDC provider library
-- **go-oidc** (Go) - Client library, not provider
-- **py-oauth2** (Python) - OAuth2/OIDC implementation
-
-#### Pros ✅
-- Full control over features
-- Can implement file-based storage exactly as needed
-- Integrate directly with existing backend
-
-#### Cons ⚠️
-- Significant development effort (2-4 weeks)
-- Security risks if not implemented correctly
-- Not OpenID Certified
-- Need to implement:
-  - Token generation/validation
-  - Session management
-  - Password hashing
-  - WebAuthn integration
-  - OIDC protocol flows
-  - Security hardening
-
-**Verdict:** ⚠️ Fallback option if Authelia doesn't work
-
----
-
-## Recommended Solution: Authelia
-
-### Deployment Architecture
+## Deployment Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                    Hetzner Server                        │
 │                                                          │
 │  ┌────────────────┐  ┌────────────────┐                │
-│  │   Nginx        │  │   Authelia     │                │
+│  │   Caddy        │  │   Dex (custom) │                │
 │  │   (Reverse     │──│   (Auth IdP)   │                │
-│  │    Proxy)      │  │   Port: 9091   │                │
+│  │    Proxy)      │  │   Port: 5556   │                │
 │  │   Port: 80/443 │  └────────────────┘                │
 │  └────────────────┘                                     │
 │         │                                                │
@@ -338,10 +209,13 @@ users:
 │                                                          │
 │  File System:                                            │
 │  /opt/enopax/                                            │
-│  ├── authelia/                                           │
-│  │   ├── configuration.yml                              │
-│  │   ├── users_database.yml                             │
-│  │   └── db.sqlite3                                     │
+│  ├── dex/                                                │
+│  │   ├── bin/dex                (custom binary)          │
+│  │   ├── config.yaml            (Dex config)             │
+│  │   └── data/                  (YAML file storage)      │
+│  │       ├── passwords/                                  │
+│  │       ├── clients/                                    │
+│  │       └── keys/                                       │
 │  └── data/                                               │
 │      ├── tenants/                                        │
 │      │   └── acme_corp/                                  │
@@ -349,59 +223,135 @@ users:
 └─────────────────────────────────────────────────────────┘
 ```
 
-### Authentication Flow
+---
 
-#### 1. **Initial Access**
+## Dex Configuration
+
+### Configuration File: `/opt/enopax/dex/config.yaml`
+
+```yaml
+# Dex OIDC provider configuration
+
+# Issuer URL (must match exactly in clients)
+issuer: https://auth.enopax.io/dex
+
+# Storage: Custom YAML file backend
+storage:
+  type: yamlfile
+  config:
+    dir: /opt/enopax/dex/data
+
+# Web HTTP server
+web:
+  http: 0.0.0.0:5556
+
+# gRPC API (for programmatic user management)
+grpc:
+  addr: 0.0.0.0:5557
+
+# OAuth2 clients
+staticClients:
+  - id: enopax-web
+    name: Enopax Web Platform
+    secret: <bcrypt-hash-of-client-secret>
+    redirectURIs:
+      - https://web.enopax.io/auth/callback
+      - https://web.enopax.io/api/auth/callback/dex
+    public: false
+
+# Static users (optional, can also add via gRPC or YAML files directly)
+staticPasswords:
+  - email: admin@enopax.io
+    hash: <bcrypt-hash>
+    username: admin
+    userID: 08a8684b-db88-4b73-90a9-3cd1661f5466
+    groups:
+      - tenants/system
+      - role/admin
+
+# Optional: Connectors (GitHub, LDAP, etc.)
+connectors:
+  # Example: GitHub connector
+  # - type: github
+  #   id: github
+  #   name: GitHub
+  #   config:
+  #     clientID: $GITHUB_CLIENT_ID
+  #     clientSecret: $GITHUB_CLIENT_SECRET
+  #     redirectURI: https://auth.enopax.io/dex/callback
+
+# Frontend theme
+frontend:
+  issuer: Enopax
+  logoURL: https://web.enopax.io/logo.png
+  theme: light
+
+# Logging
+logger:
+  level: info
+  format: json
+
+# Expiry settings
+expiry:
+  signingKeys: "6h"
+  idTokens: "24h"
+  authRequests: "24h"
+  deviceRequests: "5m"
+
+# OAuth2 settings
+oauth2:
+  skipApprovalScreen: false
+  alwaysShowLoginScreen: false
+  passwordConnector: local
+```
+
+---
+
+## Authentication Flows
+
+### 1. **Initial Access**
 ```
 User → https://web.enopax.io
-  → Nginx checks Authelia session cookie
-  → No session → Redirect to https://auth.enopax.io
+  → Caddy checks for auth cookie
+  → No session → Redirect to https://auth.enopax.io/dex/auth
 ```
 
-#### 2. **Login (Email + Password)**
+### 2. **Login (Email + Password)**
 ```
-User → Enter email + password at auth.enopax.io
-  → Authelia validates against users_database.yml
-  → If valid → Issue session cookie + redirect to callback
+User → Enter email + password at auth.enopax.io/dex
+  → Dex validates against data/passwords/<user-id>.yaml
+  → If valid → Issue authorization code + redirect to callback
   → Frontend receives authorization code
   → Exchange code for JWT access token + refresh token
-  → Store tokens in browser (httpOnly cookie or localStorage)
+  → Store tokens in browser (httpOnly cookie or secure storage)
 ```
 
-#### 3. **Login (Passkey)**
-```
-User → Click "Sign in with passkey" at auth.enopax.io
-  → Browser prompts for biometric/PIN
-  → WebAuthn ceremony with Authelia
-  → If valid → Issue session cookie + JWT tokens
-  → Redirect to application
-```
-
-#### 4. **API Authentication**
+### 3. **API Authentication**
 ```
 Frontend → Call API with JWT in Authorization header
-  → Backend validates JWT signature
-  → Extract claims (tenant_id, user_id, email)
+  → Backend validates JWT signature (fetch JWKS from Dex)
+  → Extract claims (groups, email, user_id)
+  → Parse tenant from groups claim (tenants/<tenant_id>)
   → Read data from data/tenants/<tenant_id>/
   → Return response
 ```
 
-#### 5. **Token Refresh**
+### 4. **Token Refresh**
 ```
 Access token expires (15 min)
   → Frontend uses refresh token
-  → POST to Authelia /oauth/token
+  → POST to Dex /dex/token
   → Receive new access token
   → Continue operation
 ```
 
-#### 6. **SSO to Provider Custom Endpoint**
+### 5. **SSO to Provider Custom Endpoint**
 ```
 User → Click "Settings" on git repository resource
   → Frontend requests token from backend
-  → Backend generates JWT with resource context
+  → Backend generates JWT with resource context (signed by backend)
   → Open https://git-provider.enopax.io/repo/123/settings?token=<jwt>
-  → Git provider validates JWT (shared secret with Authelia)
+  → Git provider validates JWT (shared secret or JWKS validation)
   → Show custom UI
 ```
 
@@ -411,51 +361,72 @@ User → Click "Settings" on git repository resource
 
 ### User Registration Flow
 
-**Option A: Self-Service (Preferred)**
-1. User visits `https://auth.enopax.io/register`
-2. Enter email, password, tenant name
-3. Authelia validates and creates user entry
-4. Add user to `users_database.yml`:
-   ```yaml
-   users:
-     alice:
-       email: alice@acme.com
-       password: <argon2-hash>
-       groups:
-         - tenants/acme_corp
-   ```
-5. Backend listens for new user webhook (or polls)
-6. Create tenant folder: `data/tenants/acme_corp/`
-7. Initialize tenant files (tenant.json, organisations.json, etc.)
+**Option A: Admin Provisioning (Recommended for MVP)**
 
-**Option B: Admin Provisioning**
-1. Admin runs CLI command: `enopax user create alice@acme.com --tenant acme_corp`
-2. Script adds user to `users_database.yml`
-3. Generate temporary password, send via email
-4. User logs in, forced to change password
-5. Optional: Register passkey on first login
+```bash
+# Add user via script
+cd /opt/enopax/dex
+./scripts/add-user.sh alice alice@acme.com password123
+
+# Adds user to data/passwords/<user-id>.yaml:
+# email: alice@acme.com
+# hash: $2a$10$...
+# username: alice
+# userID: <generated-uuid>
+# groups:
+#   - tenants/acme_corp
+```
+
+**Option B: gRPC API (Programmatic)**
+
+```typescript
+// Backend API endpoint: POST /api/admin/users
+import { DexClient } from '@dexidp/dex-grpc-client'
+
+const dexClient = new DexClient('localhost:5557')
+
+await dexClient.createPassword({
+  email: 'alice@acme.com',
+  hash: await bcrypt.hash('password123', 10),
+  username: 'alice',
+  userId: uuidv4(),
+})
+
+// User file automatically created in data/passwords/
+```
+
+**Option C: Direct File Creation**
+
+```bash
+# Create user file manually
+cat > data/passwords/<uuid>.yaml <<EOF
+email: alice@acme.com
+hash: $(htpasswd -bnBC 10 "" password123 | tr -d ':\n')
+username: alice
+userID: <uuid>
+groups:
+  - tenants/acme_corp
+  - role/user
+EOF
+```
 
 ### Tenant Isolation via Groups
 
-Use Authelia's group system to map users to tenants:
+Users are mapped to tenants using Dex groups:
 
 ```yaml
-# users_database.yml
-users:
-  alice:
-    email: alice@acme.com
-    groups:
-      - tenants/acme_corp  # Tenant membership
-      - role/admin          # Optional: role within tenant
-
-  bob:
-    email: bob@example.com
-    groups:
-      - tenants/example_org
-      - role/viewer
+# data/passwords/08a8684b-...-5466.yaml
+email: alice@acme.com
+hash: $2a$10$...
+username: alice
+userID: 08a8684b-db88-4b73-90a9-3cd1661f5466
+groups:
+  - tenants/acme_corp  # Tenant membership
+  - role/admin          # Role within tenant
 ```
 
 Backend extracts tenant from JWT `groups` claim:
+
 ```javascript
 const jwt = verifyToken(req.headers.authorization)
 const tenantGroup = jwt.groups.find(g => g.startsWith('tenants/'))
@@ -465,137 +436,202 @@ const dataPath = `/opt/enopax/data/tenants/${tenantId}/`
 
 ---
 
-## Passkey Implementation Details
+## Building & Deploying Dex
 
-### WebAuthn Configuration
+### Build Custom Dex
 
-```yaml
-# Authelia configuration.yml
-webauthn:
-  disable: false
-  timeout: 60s
-  display_name: Enopax
-  attestation_conveyance_preference: indirect
-  user_verification: preferred
-  rp_id: enopax.io
-  rp_origins:
-    - https://auth.enopax.io
-    - https://web.enopax.io
+```bash
+# Clone Dex repo (already at Platform/dex)
+cd /Users/felix/work/enopax/Platform/dex
+
+# Build Dex with YAML file storage
+make build
+
+# Binary output: bin/dex
 ```
 
-### Passkey Registration Flow
-1. User logs in with email + password
-2. Navigate to Account Settings
-3. Click "Add Passkey"
-4. Authelia initiates WebAuthn registration
-5. Browser prompts for biometric/PIN
-6. Credential stored by browser/OS
-7. Authelia stores credential public key in `users_database.yml`
+**Or use the convenience script:**
 
-### Passkey Authentication Flow
-1. User visits login page
-2. Click "Sign in with passkey"
-3. Authelia sends WebAuthn challenge
-4. Browser prompts for biometric/PIN
-5. Browser signs challenge with private key
-6. Authelia verifies signature with stored public key
-7. Issue session + JWT tokens
+```bash
+cd /Users/felix/work/enopax/Platform/idp
+./scripts/build-dex.sh
+
+# Output: /Users/felix/work/enopax/Platform/dex/bin/dex
+```
+
+### Deploy to Production
+
+```bash
+# Copy binary to server
+scp Platform/dex/bin/dex deploy@enopax.hetzner.cloud:/opt/enopax/dex/bin/
+
+# Copy config
+scp Platform/idp/dex/config.yaml deploy@enopax.hetzner.cloud:/opt/enopax/dex/
+
+# Create data directory
+ssh deploy@enopax.hetzner.cloud
+mkdir -p /opt/enopax/dex/data/{passwords,clients,auth-requests,auth-codes,refresh-tokens,offline-sessions,connectors,device-requests,device-tokens,keys}
+
+# Create systemd service
+sudo cat > /etc/systemd/system/dex.service <<'EOF'
+[Unit]
+Description=Dex OIDC Provider
+After=network.target
+
+[Service]
+Type=simple
+User=deploy
+Group=deploy
+WorkingDirectory=/opt/enopax/dex
+ExecStart=/opt/enopax/dex/bin/dex serve /opt/enopax/dex/config.yaml
+Restart=always
+RestartSec=10
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/enopax/dex/data
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=dex
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# Enable and start
+sudo systemctl daemon-reload
+sudo systemctl enable dex
+sudo systemctl start dex
+
+# Check status
+sudo systemctl status dex
+sudo journalctl -u dex -f
+```
 
 ---
 
 ## Security Considerations
 
 ### 1. **Password Security**
-- **Algorithm:** Argon2id (memory-hard, side-channel resistant)
-- **Parameters:** `m=65536, t=3, p=4` (Authelia default)
-- **Salt:** Unique per password (automatic)
+- **Algorithm:** Bcrypt (cost factor 10)
+- **Salt:** Automatic (unique per password)
+- **Hash storage:** YAML files with restricted permissions (600)
 
 ### 2. **Session Security**
-- **Session cookies:** HttpOnly, Secure, SameSite=Strict
-- **Session storage:** Redis (prod) or file-based (dev)
-- **Session duration:** 12 hours (configurable)
-- **Idle timeout:** 2 hours
-
-### 3. **JWT Security**
-- **Algorithm:** RS256 (RSA signature with SHA-256)
+- **JWT algorithm:** RS256 (RSA signature with SHA-256)
 - **Access token lifetime:** 15 minutes
 - **Refresh token lifetime:** 7 days
 - **Token rotation:** New refresh token on each use
-- **Token revocation:** Maintain revocation list in file
 
-### 4. **Brute Force Protection**
-- **Failed attempts:** 5 attempts
-- **Lockout duration:** 5 minutes
-- **Rate limiting:** 10 requests/min per IP
+### 3. **File Permissions**
+```bash
+# Data directory: owner read/write only
+chmod 700 /opt/enopax/dex/data
 
-### 5. **CSRF Protection**
-- CSRF tokens in OIDC flows
-- State parameter validation
-- SameSite cookie attribute
+# User files: owner read/write only
+chmod 600 /opt/enopax/dex/data/passwords/*.yaml
+
+# Config file: owner read only
+chmod 400 /opt/enopax/dex/config.yaml
+```
+
+### 4. **CSRF Protection**
+- State parameter in OIDC flows
+- Nonce validation in ID tokens
+- SameSite cookie attributes (via Caddy)
+
+### 5. **Rate Limiting**
+- Implemented via Caddy reverse proxy
+- 10 requests/min per IP for auth endpoints
+- 100 requests/min for API endpoints
 
 ---
 
 ## Backup & Recovery
 
 ### Configuration Backup
+
 ```bash
-# Backup Authelia config
-tar -czf authelia-backup-$(date +%Y%m%d).tar.gz \
-  /opt/enopax/authelia/
+# Backup Dex data
+tar -czf dex-backup-$(date +%Y%m%d).tar.gz /opt/enopax/dex/data/
 
 # Restore
-tar -xzf authelia-backup-20251109.tar.gz -C /opt/enopax/
+tar -xzf dex-backup-20251117.tar.gz -C /opt/enopax/dex/
 ```
 
 ### User Database Backup
+
 ```bash
-# users_database.yml is plain text YAML
-cp /opt/enopax/authelia/users_database.yml \
-   /backups/users_database_$(date +%Y%m%d).yml
+# YAML files are plain text
+cp -r /opt/enopax/dex/data/passwords /backups/passwords_$(date +%Y%m%d)
+
+# Or use Git for version control
+cd /opt/enopax/dex/data
+git init
+git add .
+git commit -m "Backup users $(date +%Y%m%d)"
 ```
 
 ### Password Reset
-If admin loses access:
-1. Edit `users_database.yml` directly on server
-2. Generate new password hash: `authelia crypto hash generate argon2 --password 'newpassword'`
-3. Replace password hash in file
-4. Restart Authelia: `systemctl restart authelia`
+
+```bash
+# Generate new password hash
+NEW_HASH=$(htpasswd -bnBC 10 "" newpassword | tr -d ':\n')
+
+# Edit user file
+vim /opt/enopax/dex/data/passwords/<user-id>.yaml
+
+# Update hash field
+# hash: $2a$10$...
+
+# Save - takes effect immediately (no restart needed)
+```
 
 ---
 
 ## Monitoring & Audit Logging
 
-### Authelia Logs
+### Dex Logs
+
 ```yaml
-# configuration.yml
-log:
+# config.yaml
+logger:
   level: info
   format: json
-  file_path: /var/log/authelia/authelia.log
 ```
 
 **Logged Events:**
-- User login (success/failure)
-- Logout
-- Password reset requests
-- Passkey registration
-- Session creation/expiration
-- Failed authentication attempts
+- User authentication (success/failure)
+- Token issuance
+- Token refresh
+- Client authorization
+- Errors and warnings
 
 ### Integration with System Audit Log
+
 ```javascript
 // Backend API middleware
 function auditMiddleware(req, res, next) {
   const jwt = verifyToken(req.headers.authorization)
+
+  // Extract tenant from groups
+  const tenantGroup = jwt.groups.find(g => g.startsWith('tenants/'))
+  const tenantId = tenantGroup?.split('/')[1]
 
   // Log to data/system/audit.log
   logSystemEvent({
     timestamp: new Date().toISOString(),
     level: 'info',
     component: 'api',
-    action: req.method + ' ' + req.path,
+    action: `${req.method} ${req.path}`,
     user_id: jwt.sub,
-    tenant_id: jwt.groups.find(g => g.startsWith('tenants/')).split('/')[1],
+    user_email: jwt.email,
+    tenant_id: tenantId,
     ip_address: req.ip,
     user_agent: req.headers['user-agent']
   })
@@ -606,61 +642,179 @@ function auditMiddleware(req, res, next) {
 
 ---
 
+## User Management Scripts
+
+### Add User
+
+```bash
+#!/bin/bash
+# scripts/add-user.sh
+
+USERNAME=$1
+EMAIL=$2
+PASSWORD=$3
+
+if [ -z "$USERNAME" ] || [ -z "$EMAIL" ] || [ -z "$PASSWORD" ]; then
+  echo "Usage: ./add-user.sh <username> <email> <password>"
+  exit 1
+fi
+
+# Generate user ID
+USER_ID=$(uuidgen | tr '[:upper:]' '[:lower:]')
+
+# Generate password hash
+HASH=$(htpasswd -bnBC 10 "" "$PASSWORD" | tr -d ':\n')
+
+# Create user file
+cat > /opt/enopax/dex/data/passwords/${USER_ID}.yaml <<EOF
+email: $EMAIL
+hash: $HASH
+username: $USERNAME
+userID: $USER_ID
+groups:
+  - tenants/default
+  - role/user
+EOF
+
+chmod 600 /opt/enopax/dex/data/passwords/${USER_ID}.yaml
+
+echo "✅ User created: $EMAIL ($USER_ID)"
+```
+
+### List Users
+
+```bash
+#!/bin/bash
+# scripts/list-users.sh
+
+for file in /opt/enopax/dex/data/passwords/*.yaml; do
+  echo "---"
+  grep -E "^(email|username|userID|groups):" "$file"
+done
+```
+
+### Delete User
+
+```bash
+#!/bin/bash
+# scripts/delete-user.sh
+
+USER_ID=$1
+
+if [ -z "$USER_ID" ]; then
+  echo "Usage: ./delete-user.sh <user-id>"
+  exit 1
+fi
+
+rm /opt/enopax/dex/data/passwords/${USER_ID}.yaml
+echo "✅ User deleted: $USER_ID"
+```
+
+---
+
 ## Migration Path
 
 ### Phase 1: MVP (Current Sprint)
-- ✅ Deploy Authelia with file-based users
-- ✅ Email + password authentication
-- ✅ Basic OIDC integration
-- ✅ JWT validation in backend
+- ✅ Build custom Dex with YAML storage (already complete)
+- ✅ Deploy Dex to production server
+- ✅ Configure OIDC client for Enopax Web
+- ✅ Implement JWT validation in backend
 
-### Phase 2: Enhanced Security (Next Sprint)
-- ⬜ Enable passkey/WebAuthn support
-- ⬜ Implement password reset flow
-- ⬜ Add email verification (optional)
-- ⬜ Setup Redis for session storage
+### Phase 2: User Management (Next Sprint)
+- ⬜ Create admin API for user CRUD
+- ⬜ Integrate with Dex gRPC API
+- ⬜ Build user management UI
+- ⬜ Implement user invitation flow
 
-### Phase 3: User Management (Future)
-- ⬜ Self-service registration UI
-- ⬜ User profile management
-- ⬜ TOTP 2FA support
-- ⬜ Admin panel for user management
-
-### Phase 4: Advanced Features (Future)
-- ⬜ Social login (GitHub, Google) via Authelia connectors
-- ⬜ LDAP/AD integration for enterprises
-- ⬜ SAML support
-- ⬜ Advanced RBAC policies
+### Phase 3: Enhanced Features (Future)
+- ⬜ Add connector support (GitHub, LDAP)
+- ⬜ Implement WebAuthn when Dex supports it
+- ⬜ Add TOTP 2FA support
+- ⬜ Advanced RBAC with custom claims
 
 ---
 
-## Decision: Authelia ✅
+## Comparison: Dex vs Authelia
 
-**Selected Solution:** Authelia v4.39+
+| Feature | Custom Dex | Authelia |
+|---------|-----------|----------|
+| **OIDC Provider** | ✅ Yes | ✅ Yes |
+| **YAML User Storage** | ✅ Custom impl | ✅ Built-in |
+| **Passkey Support** | ❌ Roadmap | ✅ v4.39+ |
+| **Database Required** | ❌ No (YAML) | ⚠️ Redis (sessions) |
+| **gRPC API** | ✅ Yes | ❌ No |
+| **Connectors** | ✅ Many | ⚠️ Limited |
+| **Custom Build** | ⚠️ Required | ❌ Not needed |
+| **Already Implemented** | ✅ Yes (`Platform/dex`) | ❌ No |
+| **CNCF Project** | ✅ Yes | ❌ No |
+| **Used By** | Kubernetes, etc. | Home labs |
 
-**Rationale:**
-1. ✅ Supports file-based user storage (YAML)
-2. ✅ OpenID Connect 1.0 Provider (Certified)
-3. ✅ Passkey/WebAuthn support (v4.39.0+)
-4. ✅ Lightweight, single binary deployment
-5. ✅ Active development, strong community
-6. ✅ Built-in security features (rate limiting, brute force protection)
-7. ✅ Comprehensive audit logging
-8. ✅ Can optionally use SQLite (file-based) instead of Redis
-
-**Trade-offs Accepted:**
-- Requires Redis for production (or SQLite for lower concurrency)
-- Primarily designed as reverse proxy auth (not REST API)
-- Need to build user registration UI separately
-
-**Next Steps:**
-1. Setup Authelia container in development
-2. Configure OIDC client for Enopax Web
-3. Implement JWT validation in backend API
-4. Test email + password flow
-5. Test passkey registration and login
-6. Document deployment process
+**Decision:** Use custom Dex because:
+1. ✅ Already fully implemented with YAML storage
+2. ✅ Working scripts and documentation in place
+3. ✅ Industry-standard (CNCF project)
+4. ✅ gRPC API for programmatic management
+5. ✅ Connector ecosystem for future expansion
+6. ⚠️ Trade-off: No passkeys yet (but on roadmap)
 
 ---
 
-*This authentication strategy provides a production-grade, self-hosted solution with modern security features while maintaining the file-based storage philosophy.*
+## Troubleshooting
+
+### Dex Won't Start
+
+```bash
+# Check if custom binary is being used
+which dex  # Should be /opt/enopax/dex/bin/dex
+
+# Check config syntax
+/opt/enopax/dex/bin/dex validate /opt/enopax/dex/config.yaml
+
+# Check logs
+sudo journalctl -u dex -n 50
+```
+
+### Users Not Authenticating
+
+```bash
+# Check user file exists
+ls -la /opt/enopax/dex/data/passwords/
+
+# Check user file format
+cat /opt/enopax/dex/data/passwords/<user-id>.yaml
+
+# Verify password hash
+# (Should start with $2a$10$ for bcrypt)
+
+# Check Dex logs for auth errors
+sudo journalctl -u dex | grep -i error
+```
+
+### JWT Validation Fails
+
+```bash
+# Verify JWKS endpoint is accessible
+curl https://auth.enopax.io/dex/keys
+
+# Check JWT claims
+# Decode at https://jwt.io or use:
+echo "<token>" | jq -R 'split(".") | .[1] | @base64d | fromjson'
+
+# Verify issuer matches config
+# issuer claim should be: https://auth.enopax.io/dex
+```
+
+---
+
+## Next Steps
+
+1. **Build Dex** with YAML storage (use existing scripts in `Platform/idp/`)
+2. **Deploy to server** following systemd service setup
+3. **Configure Caddy** reverse proxy for `auth.enopax.io`
+4. **Integrate backend** with JWT validation
+5. **Integrate frontend** with OIDC client library
+6. **Test authentication** end-to-end
+
+---
+
+*This authentication strategy leverages the custom Dex implementation with YAML file storage already built at `Platform/dex/` and `Platform/idp/`.*

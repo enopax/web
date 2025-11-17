@@ -94,7 +94,7 @@ This folder contains comprehensive concept documentation for Enopax Web v2.0, de
 | Aspect | Decision | Rationale |
 |--------|----------|-----------|
 | **Data Storage** | JSON files | Simple, no DB, version-controllable, easy backup |
-| **Auth Provider** | Authelia | OIDC certified, passkey support, file-based users |
+| **Auth Provider** | Dex (custom YAML storage) | OIDC compliant, YAML file-based, gRPC API, already implemented |
 | **Backend Framework** | Fastify | Fast, TypeScript-first, schema validation |
 | **Frontend Framework** | Vue 3 | Already in use, mature, TypeScript support |
 | **Web Server** | Caddy | Automatic HTTPS, simple config, security headers |
@@ -112,10 +112,13 @@ This folder contains comprehensive concept documentation for Enopax Web v2.0, de
 │   ├── backend/                  # Node.js API
 │   ├── .env                      # Environment config
 │   └── concepts/                 # This folder
-├── authelia/                     # Auth provider
-│   ├── configuration.yml         # OIDC config
-│   ├── users_database.yml        # User accounts
-│   └── db.sqlite3                # Session storage
+├── dex/                          # Auth provider (custom build)
+│   ├── bin/dex                   # Custom Dex binary
+│   ├── config.yaml               # OIDC config
+│   └── data/                     # YAML file storage
+│       ├── passwords/            # User accounts
+│       ├── clients/              # OAuth2 clients
+│       └── keys/                 # Signing keys
 ├── data/                         # Application data
 │   ├── tenants/                  # Multi-tenant data
 │   │   ├── acme_corp/
@@ -171,11 +174,12 @@ This folder contains comprehensive concept documentation for Enopax Web v2.0, de
 - [ ] Implement tenant isolation
 
 ### Phase 2: Authentication (1-2 weeks)
-- [ ] Deploy Authelia container
+- [ ] Build custom Dex with YAML storage (use `Platform/idp/scripts/build-dex.sh`)
+- [ ] Deploy Dex to production server
 - [ ] Configure OIDC client for Enopax Web
 - [ ] Integrate oidc-client-ts in frontend
 - [ ] Test email + password flow
-- [ ] Test passkey registration and login
+- [ ] Test user management via gRPC API
 
 ### Phase 3: Audit Logging (1 week)
 - [ ] Implement system audit logger
